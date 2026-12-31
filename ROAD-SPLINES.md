@@ -13,7 +13,7 @@ Angles measure the smaller angle between centerline tangents. A shallow merge sh
 
 ## Crossvale and exploration
 
-Press **F7** for the west end of the 8 km straight on Crossvale H4. The expressway spans 10.803 km between the Frontier anchors. Crossvale Parkway climbs 7.2 m over H4. Four loop ramps and four outside connectors link the levels. The elevated section has a 15.2% peak grade. H4 stays below 0.4%. The dry highway speed limit in the simulation is 428.4 km/h.
+Press **F7** for the west end of the 8 km straight on Crossvale H4. The expressway spans 10.803 km between the Frontier anchors. Crossvale Parkway climbs 7.2 m over H4. Four loop ramps and four outside connectors link the levels. The elevated section has a 15.2% peak grade. H4 stays below 0.4%. The Orchard Lane interchange at (−1575, 50) adds a second 7.2 m overpass with four 287 m slips. Both decks are separated from H4 in GPS routing. The highway run compares the Evo with its level-road performance.
 
 The M map and minimap share 60 m discovery sections. Drive along a section to reveal it. Fast travel does not reveal the intervening roads. Progress is saved locally every few seconds and on normal exit, separately for the two launchers.
 
@@ -28,7 +28,7 @@ The M map and minimap share 60 m discovery sections. Drive along a section to re
 
 - [Profiles](road_profiles.gd) assign full widths and grip. Each spline stores half-width for road stamping. [Route survey](upgrade/road-survey.csv) lists lengths, nominal widths, grades and wet samples.
 - Both scenes use the new widths, surface rendering, and dashed trails on the M map. The upgrade adds weather-dependent handling, soft trail verges, trail height variation and curvature-based banking on Red Ridge up to 8° before terrain interpolation. Its existing tunnel has a posted clearance of 6.5 m. No additional tunnel was built.
-- Radius, angle and guardrail rules are design targets for new or revised splines. Current rails cover bridges, the flyover and Red Ridge. Trees and solid rocks are excluded from the grass verge, with tighter clearance on protected edges. Existing highway medians remain painted. The current road mask uses 2 m cells and terrain elevations use a 10 m grid, so edges and banking are approximate.
+- Radius, angle and guardrail rules are design targets for new or revised splines. Rails cover bridge edges, both flyovers, Red Ridge and selected outside highway bends. Trees and solid rocks are excluded from the grass verge, with tighter clearance on protected edges. Existing highway medians remain painted. The road mask uses 2 m cells, with rounded returns at selected junctions. The open-world terrain uses a 10 m grid, so edge alignment and banking are approximate. Separate near-car strips sample dirt profiles at 1 m longitudinal spacing with a finer cross section at the two tyre paths. Highway mode uses a 1 m grid along the road and curvature-based banking on ghat sections.
 - [Curve audit](upgrade/spline-audit.csv) samples three points 10 m apart every 5 m along each route. Review flags include junction approaches. A zero design radius means no minimum was specified. H1, H2, H3 and some Tier 2 routes have tight sections. The audit does not validate junction angles or lane-by-lane clearance.
 
 ## Loading and regeneration

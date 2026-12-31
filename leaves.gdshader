@@ -1,6 +1,7 @@
 shader_type spatial;
 render_mode cull_disabled,depth_draw_opaque;
 uniform sampler2D foliage : source_color, filter_linear_mipmap, repeat_disable;
+#include "res://breeze.gdshaderinc"
 uniform vec4 vehicle;
 uniform float fall_tint;
 uniform float snow_cover;
@@ -23,8 +24,10 @@ void vertex(){
 		float proximity=(1.-smoothstep(1.45,2.75,across))*smoothstep(-10.,-6.,along)*(1.-smoothstep(.25,2.,along));
 		VERTEX.y=mix(VERTEX.y,-.21,proximity);
 	}
-	float gust=sin(wp.x*.42+wp.z*.29+TIME*1.9)+.4*sin(TIME*3.1+wp.x);
-	VERTEX.x+=gust*min(.12,max(0.,VERTEX.y)*.067);
+	vec2 gust=wind_field(wp.xz,TIME);
+	vec3 bend=transpose(mat3(MODEL_MATRIX))*vec3(gust.x,0.,gust.y);
+	VERTEX.xz+=bend.xz*min(.21,max(0.,VERTEX.y)*.048);
+	VERTEX.y+=.052*sin(wp.x*1.3+TIME*3.6)*smoothstep(.1,2.,VERTEX.y);
 	shade=.87+.13*sin(MODEL_MATRIX[3].x*1.62+MODEL_MATRIX[3].z*.8);
 	shade*=mix(.34,1.,smoothstep(.0,.85,VERTEX.y));
 	if(VERTEX.y>4.) shade*=mix(.56,1.07,smoothstep(5.,13.,VERTEX.y));

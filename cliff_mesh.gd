@@ -33,6 +33,9 @@ func displace(q: Vector3, profile: int) -> Vector3:
 	var medium := ridge(p*.43+Vector3(12.,large*.42,5.))
 	var small := ridge(p*.88+Vector3(medium*.36,8.,17.))
 	var metres := large*1.24 + medium*.54 + small*.19
+	# Bedding planes interrupted by erosion and vertical faults.
+	var strata:=p.y*3.8+.42*p.x+.19*p.z+large*.72
+	metres+=.24*tanh(4.*sin(strata))+.11*sin(strata*2.1)
 	if profile != MOUNTAIN:
 		metres += 2.15*ridge(p*.072)
 		# Taper the crest and keep the tunnel clearance inside the old envelope.

@@ -26,7 +26,7 @@ func install(game):
 	env.ambient_light_energy=.46
 	env.reflected_light_source=Environment.REFLECTION_SOURCE_SKY
 	env.fog_enabled=true
-	env.fog_density=.00125
+	env.fog_density=.00068
 	env.fog_sky_affect=.09
 	env.fog_light_color=Color("b8c5cf")
 	env.fog_sun_scatter=.19

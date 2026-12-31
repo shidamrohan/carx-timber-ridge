@@ -24,14 +24,8 @@ static func bevel()->ArrayMesh:
 	return st.commit()
 
 static func rail_side(land,k:int)->int:
-	if land.kind(k) in ["Bridge","Tunnel"]:return 0
 	if land.kind(k)=="Ghat":return 1
 	if land.kind(k)=="Hillside":return -1
-	if posmod(k,8) in [1,2,3]:return 0
-	if land.mission and k>=34:return 0
-	match land.region(k*256.+128.):
-		1:return -1
-		3:return 0 if posmod(k,8)==2 else 1
 	return 0
 
 static func rail(land,tile,k:int,side:int):
@@ -48,7 +42,7 @@ static func rail(land,tile,k:int,side:int):
 	for j in range(16,241):
 		var mid:Vector2=land.axis(k*256.+j)
 		var h:=.75*smoothstep(0.,5.,minf(j-16.,240.-j))
-		var pos:=Vector3(mid.x+side*10.16,mid.y+h,-j)
+		var pos:=Vector3(mid.x+side*10.16,mid.y+h+side*10.16*land.crossfall(k*256.+j),-j)
 		if j%4==0 and h>.1:
 			posts.append(Transform3D(Basis.from_scale(Vector3(.13,1.31,.15)),pos+Vector3(side*.108,-.55,0)))
 		for i in w:

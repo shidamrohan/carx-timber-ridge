@@ -4,14 +4,16 @@ var rain:=ShaderMaterial.new()
 var drops:=MultiMeshInstance3D.new()
 var emitters:Array[GPUParticles3D]=[]
 var materials:Array[ShaderMaterial]=[]
-var ao:=MeshInstance3D.new()
+var ao:MeshInstance3D
 var speed_level:=-1
 
 func _ready():
 	var game=get_parent()
+	if not "mission" in game:
+		make_rain()
+		return
 	var env:Environment=game.cam.environment
-	var sky:=ShaderMaterial.new()
-	sky.shader=preload("res://highway/dusk.gdshader")
+	var sky:ShaderMaterial=game.daylight.sky
 	var panorama:Texture2D
 	if ResourceLoader.exists(HDR):
 		panorama=load(HDR)
@@ -20,26 +22,13 @@ func _ready():
 		image.generate_mipmaps()
 		panorama=ImageTexture.create_from_image(image)
 	sky.set_shader_parameter("panorama",panorama)
-	sky.set_shader_parameter("clouds",game.daylight.sky.get_shader_parameter("cloud_field"))
-	env.sky.sky_material=sky
-	env.sky.process_mode=Sky.PROCESS_MODE_QUALITY
-	env.ambient_light_source=Environment.AMBIENT_SOURCE_SKY
-	env.ambient_light_sky_contribution=1.
-	env.reflected_light_source=Environment.REFLECTION_SOURCE_SKY
 	env.tonemap_mode=Environment.TONE_MAPPER_ACES
-	env.fog_light_color=Color("53617a")
-	# Brightest cloud bank at (1251,464) in the 2048 x 1024 panorama.
-	var azimuth:=(1251./2048.-.555)*TAU
-	var elevation:=(.5-464./1024.)*PI
-	var direction:=Vector3(sin(azimuth)*cos(elevation),sin(elevation),-cos(azimuth)*cos(elevation))
-	game.daylight.sun.basis=Basis.looking_at(-direction,Vector3.UP)
-	game.daylight.sun.light_color=Color(1.,.40,.28).linear_to_srgb()
-	game.daylight.sun.light_energy=.34
 	game.daylight.headlights.show()
 	for lamp in game.daylight.headlights.get_children():
 		lamp.light_energy=10.
 		lamp.spot_range=48.
 		lamp.light_volumetric_fog_energy=0.
+	ao=MeshInstance3D.new()
 	make_ao(game.cam)
 	make_rain()
 	for mist in [false,true]:
@@ -125,7 +114,7 @@ func update(game,canopy:Vector4):
 		mat.set_shader_parameter("car_inverse",car.global_transform.affine_inverse())
 		mat.set_shader_parameter("beams",float(game.daylight.headlights.visible))
 	var under_pumps:=canopy.w>.5 and absf(car.position.x-canopy.x)<6.5 and absf(car.position.z-canopy.z)<13.
-	var water:float=0. if covered or under_pumps or not game.land.paved(game.p) else game.land.rain
+	var water:float=0. if game.drive.air>.04 or game.drive.overturned or covered or under_pumps or not game.land.paved(game.p) else game.climate.wetness*(1.-game.land.snow)
 	var speed:float=game.velocity.length()
 	var intensity:=water*smoothstep(.15,32.,speed)
 	var level:=ceili(intensity*32.)
@@ -151,4 +140,3 @@ func update(game,canopy:Vector4):
 
 func rebase():
 	for jet in emitters:jet.restart(true)
-

@@ -1,30 +1,30 @@
 Route,Tier,Width m,Design radius m,Estimated tightest radius m,Review
 Heartland,4,8.0,0.0,63.6,
 Summit Pass,4,8.0,0.0,15.0,
-Cedar Run,4,8.0,0.0,7.9,
-Red Basin,2,14.0,35.0,8.1,Tight curve
+Cedar Run,4,8.0,0.0,15.5,
+Red Basin,2,14.0,35.0,25.0,Tight curve
 Dune Rally,4,8.0,0.0,68.9,
 South Pines H3,1,24.0,500.0,86.3,Tight curve
 Skyline H2,1,24.0,500.0,356.8,Tight curve
 Frontier H1,1,24.0,500.0,452.3,Tight curve
-Cedar Link,2,14.0,35.0,8.0,Tight curve
-Basin Spur,2,14.0,35.0,8.1,Tight curve
+Cedar Link,2,14.0,35.0,24.9,Tight curve
+Basin Spur,2,14.0,35.0,25.0,Tight curve
 Pine Valley Road,2,14.0,35.0,196.1,
 Ridge Cut,4,8.0,0.0,128.3,
-Red Ridge Pass,2,14.0,35.0,44.3,
+Red Ridge Pass,2,14.0,35.0,44.8,
 Cedar Highway Link,2,14.0,35.0,201.2,
 Juniper Lake Road,2,14.0,35.0,288.7,
 Dune Traverse,4,8.0,0.0,158.2,
 Elk circle,3,9.0,0.0,24.8,
-West ramp,2,14.0,35.0,7.5,Tight curve
-East ramp,2,14.0,35.0,5.8,Tight curve
+West ramp,2,14.0,35.0,48.6,
+East ramp,2,14.0,35.0,87.5,
 Amber circle,3,9.0,0.0,24.8,
 Valley spur,3,9.0,0.0,327.4,
 West Rim,2,14.0,35.0,159.6,
 Mill Road,2,14.0,35.0,178.3,
 Timberline,2,14.0,35.0,154.3,
 Quarry Cut,2,14.0,35.0,123.5,
-Orchard Lane,2,14.0,35.0,112.4,
+Orchard Lane,2,14.0,35.0,49.7,
 Stonemill,3,9.0,0.0,123.8,
 River Plain,2,14.0,35.0,49.1,
 Sandstone Road,2,14.0,35.0,73.7,
@@ -70,3 +70,7 @@ Northeast loop,2,14.0,35.0,88.4,
 Northeast slip,2,14.0,35.0,279.7,
 Southeast loop,2,14.0,35.0,88.4,
 Southeast slip,2,14.0,35.0,279.7,
+Orchard NW,2,14.0,35.0,91.1,
+Orchard SW,2,14.0,35.0,91.1,
+Orchard NE,2,14.0,35.0,91.1,
+Orchard SE,2,14.0,35.0,91.1,

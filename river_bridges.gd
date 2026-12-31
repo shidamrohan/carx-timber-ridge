@@ -99,6 +99,14 @@ func span(land,id: int,start: int,end: int,length: float):
 			beam(a-Vector3.UP*.36,b-Vector3.UP*.36,2*w+1.4,.48,CONCRETE)
 			for j in 2:
 				beam(prev[j]-Vector3.UP*.075,ends[j]-Vector3.UP*.075,.43,.19,CONCRETE)
+		if i%7==3:
+			box(center-Vector3.UP*1.15,Vector3(w*1.65,.55,1.51),DARK,frame)
+			for side in [-1.,1.]:
+				box(center+frame.x*side*w*.68-Vector3.UP*2.84,Vector3(1.86,1.2,2.04),CONCRETE,frame)
+		if i>0:
+			for j in 2:
+				beam(prev[j]-Vector3.UP*.78,ends[j]-Vector3.UP*.78,.36,.61,DARK)
+				beam(prev[j]-Vector3.UP*1.08,ends[j]-Vector3.UP*1.08,.65,.12,METAL)
 		if i%7==3: box(center-Vector3.UP*.7,Vector3(2*w,.4,1.85),CONCRETE,frame)
 		if i==1 or i==count-1: beam(ends[0],ends[1],.11,.031,DARK)
 		prev=ends
@@ -117,5 +125,6 @@ func contact(p: Vector2) -> Vector2:
 			if not walls.has(cell): continue
 			for ends in walls[cell]:
 				var d := p-Geometry2D.get_closest_point_to_segment(p,ends[0],ends[1])
+				if d.length_squared()<.000001:return (ends[1]-ends[0]).normalized().orthogonal()*1.2
 				if d.length_squared()<1.44: return d.normalized()*(1.2-d.length())
 	return Vector2.ZERO

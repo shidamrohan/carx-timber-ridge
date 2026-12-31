@@ -17,7 +17,9 @@ func build(lines: Array):
 		for p in line:
 			var id := graph.get_point_count()
 			graph.add_point(id,p)
-			if absf(p.x+350)<1 and absf(p.y-50)<78: elevated[id]=true
+			if previous>=0 and minf(absf(p.x+350),absf(p.x+1575))<1 and absf(p.y-50)<82:
+				var delta:Vector2=p-graph.get_point_position(previous)
+				if absf(delta.y)>absf(delta.x):elevated[id]=true
 			if previous>=0:
 				graph.connect_points(previous,id)
 			var cell := Vector2i((p/20).floor())

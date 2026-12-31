@@ -11,7 +11,7 @@ func build():
 	illuminate()
 	site.storefront(true)
 	market()
-	site.flush()
+	site.flush(true)
 
 func batch(parent: Node3D, mesh: Mesh, color: Color, items: Array, limit: float):
 	if mesh is CylinderMesh: mesh.radial_segments=32
@@ -110,6 +110,7 @@ func market():
 		light.distance_fade_enabled=true
 		light.distance_fade_begin=32.
 		add_child(light)
+		light.add_to_group("night_lamps")
 
 func in_bay(world:Vector3)->bool:
 	var q:=to_local(world)
@@ -138,6 +139,7 @@ func illuminate():
 			lamp.distance_fade_enabled=true
 			lamp.distance_fade_begin=55.
 			add_child(lamp)
+			lamp.add_to_group("night_lamps")
 		site.box(Vector3(side*7.,2.7,-17.48),Vector3(7.36,.08,.15),site.LIT)
 	for side in [-1.,1.]:
 		site.box(Vector3(side*12.79,7.71,0),Vector3(.48,2.52,13.2),site.NAVY)
@@ -149,6 +151,7 @@ func illuminate():
 		spill.light_energy=1.3
 		spill.omni_range=5.5
 		add_child(spill)
+		spill.add_to_group("night_lamps")
 
 func terminus():
 	# Local negative X points along the highway towards the end of the run.

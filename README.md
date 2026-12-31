@@ -18,9 +18,15 @@ Use **Godot 4.8 Standard** with the GL Compatibility renderer. The project uses 
 
 Press **F** at the drive menu for the endless free drive with refuelling and shop visits. Both drives apply a final colour grade after ACES and motion blur, with the HUD drawn last.
 
-A fresh route generates each time you enter. Drive either direction on one road with two lanes each way, paved shoulders and tapered fuel lanes. Cross river bridges, climb winding ghats and drive through illuminated mountain tunnels. Cedar Valley, Sunstone Canyon, Golden Prairie and North Pass cycle every 3.07 km per region. Seasons advance about every 2 km along the route. Rain and snow reduce grip. Reversing course takes you back through the same scenery and weather.
+A fresh route generates each time you enter. Drive either direction on one road with two lanes each way, paved shoulders and tapered fuel lanes. Each 20-section cycle has 12 straight grassland sections, six gentle hillside sections including a bridge and tunnel, and two steep ghat sections. The opening straight lasts 2.05 km. Full grassland runs span 3.07 km. Cedar Valley, Sunstone Canyon, Golden Prairie and North Pass cycle every 3.07 km per region. Seasons advance about every 2 km along the route. Rain and snow reduce grip. Reversing course takes you back through the same scenery while the weather clock keeps running.
 
 In free drive the first APEX station is about 640 m ahead. More appear roughly every 2 km. Pull off the road, stop between pump islands and hold **F** until full. To visit the market, follow the side lane, pull into a white-lined bay beside a blue P sign and stop. Press **P** to park and step out. Use **WASD** and the mouse or arrow keys to walk through the central entrance. Press **P** or **Esc** to return to the car. An empty tank limits power so you can reach the next stop. **R** returns you to the road. **H** shows driving controls. Fuel and trip distance reset when you leave Highway Road.
+
+### Weather and lighting
+
+One game day lasts 24 minutes of driving. Open World starts at 15:30 and Highway Road at 17:27. Moving clouds, sunlight, moonlight and shadows follow the sky. Look for valley mist at sunrise and thicker fog at higher elevations. Town windows and station lights brighten towards evening.
+
+Weather changes automatically. Storms include lightning flashes followed by delayed thunder. The Evo’s wipers follow rain intensity and park under cover. Automatic lights respond to low sun, rain, fog, snow and tunnels. Puddles and reduced grip persist as roads dry. Use U to advance the sun without skipping the weather or mission timer.
 
 Highway Road starts at dusk with headlights enabled. Heavy rain turns to snow in winter. A custom depth pass adds contact shade, while the road shader masks puddles and eight GPU emitters generate tyre mist and spray. The sky and reflections use [Qwantani Dusk 2 (Pure Sky)](https://polyhaven.com/a/qwantani_dusk_2_puresky) from Poly Haven (CC0), stored as `public/dusk.hdr`. Godot filters the sky radiance for material lighting.
 
@@ -40,24 +46,63 @@ godot --path . res://upgrade/valley.tscn
 | Input | Action |
 | --- | --- |
 | W / A / S / D · Space | Drive and steer · handbrake |
-| Hold ← / → · ↓ · ↑ | Left or right exterior · look back · bonnet view. Release to return to chase. |
+| C | Cycle far chase, close chase, cockpit, bonnet and bumper views |
+| Hold right mouse button and drag | Orbit the car 360° and adjust height. Release to return to your chosen view. |
+| I | Stop or start the engine while stationary |
+| Hold N | Sound the horn |
+| Hold B | Look directly behind from the rear camera |
+| Hold ← / → · ↓ · ↑ | Left or right exterior · front-facing look back at the car · bonnet view |
 | G · Q / E | Toggle automatic or manual · downshift / upshift in manual |
-| C · R · H | Change camera · recover · show controls |
+| V · J · K | Cycle AWD / RWD / FWD · toggle ABS · toggle traction control |
+| R · H | Recover (Backspace in the mission) · controls and live engine output |
 | M · click · Enter | Open map · set GPS destination · fast travel |
 | Wheel · drag · F · Home | Zoom · pan · center on car · fit map |
-| L · T | Headlights or map labels · weather |
+| L | Override headlights or return to automatic lighting · map labels with map open |
+| T · Y · U | Toggle rain · toggle thunderstorm · advance three hours |
 | F1–F6 | Jump to regional starting points |
 | F7 · F8 · F9 | Highway straight · river bridge · cycle highway stations |
 
+## Vehicle sound
+
+The engine starts automatically. Parking at a highway shop switches it off and returning restarts it. The cockpit filters exterior noise. Tunnel entrances blend in stereo echoes. RPM, throttle, slip, water contact and road material drive the mix. Run `python vehicle_audio/bake.py` to regenerate the original synthesized WAV bank with standard Python. The game uses the baked files directly.
+
+Run `godot --headless --script test_vehicle_audio.gd` to check the mixer. Append `-- --preview` to capture an 11-second test drive in `.godot/vehicle_audio_preview.wav`.
+
+## Camera
+
+Chase views follow the direction of travel with corner preview, suspension motion and a short jolt on hard landings or collisions. The camera arm checks the terrain and the game’s obstacle contacts before extending. The field of view widens gradually with speed. Automatic peripheral blur starts above 54 km/h and fades out when looking around. The cockpit and bonnet have separate blur masks.
+
+## Driving dynamics
+
+The shared controller starts in AWD with a five-speed automatic, ABS and traction control. The simulated engine peaks at 383 Nm and about 279 hp. Hold Shift with W for 35% throttle on loose terrain or during a slide. Hold S to brake, then keep holding at rest to reverse. Use G for manual gears and Q / E to shift. Over-revving downshifts are blocked.
+
+For a slide, select RWD with V, switch traction control off with K and tap Space on corner entry. Release the handbrake and countersteer as grip returns. In the 10 km mission use Backspace to recover after a rollover. R restarts the run.
+
+The custom solver samples four contact patches, integrates independent spring and damper travel and limits combined longitudinal and lateral forces by tyre load. Terrain height and gravity determine flight and landing. Collisions use the map's existing contact probes with yaw and roll impulses. This is a driving-game approximation with no deformable body or vehicle damage simulation.
+
 ## Explore Timber Ridge
 
-The Evo starts in automatic mode. Hold S to brake, then keep holding briefly to reverse. W brings the car back to forward drive the same way. The speedometer displays the current gear and engine RPM. Manual mode protects against over-revving on downshifts.
+The Evo starts in automatic mode. Hold Shift with W for 35% throttle on loose terrain or during a slide. Hold S to brake, then keep holding briefly to reverse. W brings the car back to forward drive the same way. The speedometer displays the current gear and engine RPM. Manual mode protects against over-revving on downshifts.
 
-The upgrade includes 71 routes, a highway interchange, mountain switchbacks, river crossings, dirt trails and seven fuel stations. Stations are landmarks for free roaming. Fuel does not deplete. Speed-based radial blur starts above 54 km/h and leaves the instruments clear.
+The upgrade includes 75 routes, two H4 interchanges, mountain switchbacks, river crossings, dirt trails and seven fuel stations. Stations are landmarks for free roaming. Fuel does not deplete. Speed-based radial blur starts above 54 km/h and leaves the instruments clear.
 
 ![Highway driving with peripheral motion blur](upgrade/speed_preview.png)
 
 Browse the [regional field guide](upgrade/FIELD-GUIDE.md), [road specifications](ROAD-SPLINES.md), [route survey](upgrade/road-survey.csv) and [texture credits](textures/CREDITS.md).
+
+## Landscape
+
+Look for farm plots and water towers in the lowlands, shop awnings along South Market, and transmission lines across the grasslands. Watch for circling birds and rabbits near the verges. Dry gravel and sand kick up dust. Wind across the eastern dunes carries sand even when parked. Highway weather moves between dry, wet and snowy conditions.
+
+Run `godot --headless --script test_environment.gd` to check the streamed scenery, market road, dune relief and fuel lots. Omit `--headless` to capture six in-game views under `.godot/environment_*.png`.
+
+## Road details
+
+Press **F7** in the open world and drive east along H4. Orchard Lane crosses above the expressway before Crossvale. Four slip roads connect the Orchard deck to H4. Look for green direction boards and amber bridge warnings. The open-world trails use raised mud ridges with lower wheel tracks. The car samples those heights at each wheel.
+
+Highway mode keeps four lanes with a painted median, amber studs, gravel shoulders and marked fuel tapers. The ghat sections bank into bends and ease back to level before tunnels and service areas.
+
+Run `godot --headless --script test_infrastructure.gd` for bridge levels, road contacts, ruts and banking. Omit `--headless` to save six road views under `.godot/roads_*.png`.
 
 ## Development
 

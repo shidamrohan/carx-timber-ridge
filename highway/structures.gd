@@ -54,6 +54,10 @@ static func at(land,k:int,j:int)->Vector3:
 
 static func build(land,tile,k:int,kind:String):
 	if kind=="Ghat":chevrons(land,tile,k)
+	for dir in [-1,1]:
+		var ahead:String=land.kind(k+dir)
+		if ahead in ["Bridge","Tunnel","Ghat"] and ahead!=kind:
+			warning(land,tile,k,dir,ahead)
 	if kind not in ["Bridge","Tunnel"]:return
 	var concrete:=[]
 	var steel:=[]
@@ -68,13 +72,11 @@ static func build(land,tile,k:int,kind:String):
 		var river:=MeshInstance3D.new()
 		var plane:=PlaneMesh.new()
 		plane.size=Vector2(370,192)
-		var water:=StandardMaterial3D.new()
-		water.albedo_color=Color("276070")
-		water.roughness=.23
-		water.normal_enabled=true
-		water.normal_texture=land.road.get_shader_parameter("aggregate")
-		water.uv1_scale=Vector3(23,12,1)
-		water.normal_scale=.18
+		plane.subdivide_width=92
+		plane.subdivide_depth=48
+		var water:=ShaderMaterial.new()
+		water.shader=preload("res://highway/river.gdshader")
+		river.cast_shadow=GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
 		plane.material=water
 		river.mesh=plane
 		river.position=at(land,k,128)-Vector3.UP*17.
@@ -84,10 +86,16 @@ static func build(land,tile,k:int,kind:String):
 			part(concrete,pos-Vector3.UP*2.,Vector3(20.,1.6,3.4))
 			for side in [-1.,1.]:
 				part(concrete,pos+Vector3(side*6.,-17.,0),Vector3(2.6,32.,2.8))
+				part(concrete,pos+Vector3(side*6.,-16.35,0),Vector3(4.8,1.55,5.2))
+				beam(concrete,pos+Vector3(side*6.,-6.,0),pos+Vector3(side*9.5,-2.,0),1.1)
+				part(steel,pos+Vector3(side*6.,-1.47,0),Vector3(3.4,.42,3.7))
 		for side in [-1.,1.]:
 			for j in range(32,224,4):
 				var p:=at(land,k,j)+Vector3(side*10.31,0,0)
 				var next:=at(land,k,j+4)+Vector3(side*10.31,0,0)
+				beam(steel,p-Vector3.UP*1.44,next-Vector3.UP*1.44,.43)
+				beam(steel,p-Vector3.UP*.89,next-Vector3.UP*.89,.19)
+				if j%16==0:part(amber,p+Vector3.UP*1.39,Vector3(.22,.16,.28))
 				part(steel,p+Vector3.UP,Vector3(.12,.62,.12))
 				beam(steel,p+Vector3.UP*1.31,next+Vector3.UP*1.31,.14)
 				var y:=15.*sin(PI*(j-32.)/192.)
@@ -103,6 +111,13 @@ static func build(land,tile,k:int,kind:String):
 			cap.append(Vector2(-10.6*cos(a),6.64+4.4*sin(a)))
 		arch.append(Vector2(10.6,-.1))
 		sweep(land,tile,k,arch,Color("7e8285"),32,224,false,true)
+		for side in [-1.,1.]:
+			for h in [1.26,1.56,4.77]:
+				sweep(land,tile,k,[Vector2(side*10.42,h),Vector2(side*10.42,h+.12)],Color("d8a74e") if h<2. else Color("34393f"))
+			for j in range(48,223,48):
+				var q:=at(land,k,j)+Vector3(side*10.36,1.86,0)
+				part(steel,q,Vector3(.32,1.17,1.03))
+				part(lamps,q+Vector3(-side*.18,.31,0),Vector3(.045,.15,.43))
 		var hill:=[]
 		for i in range(-50,51):
 			var rim:=6.64+4.4*sqrt(maxf(0.,1.-i*i/112.36))
@@ -154,7 +169,8 @@ static func chevrons(land,tile,k:int):
 		var side:=-signf(bend)
 		var forward:=(right-left).normalized()
 		var frame:=Basis.looking_at(Vector3(forward.x,0,forward.z),Vector3.UP)
-		var center:=p+Vector3(side*11.6,2.,0)
+		var center:=p+Vector3(side*11.6,2.+side*11.6*land.crossfall(k*256.+j),0)
+		land.obstacles[k].append(Vector3(center.x,center.z,.12))
 		part(supports,center-Vector3.UP*1.3,Vector3(.095,2.85,.095))
 		yellow.append(Transform3D(frame.scaled_local(Vector3(1.1,1.22,.07)),center))
 		for face in [-1.,1.]:
@@ -165,3 +181,29 @@ static func chevrons(land,tile,k:int):
 	land.batch(tile,land.box,Color("ffbc15"),yellow,260.)
 	land.batch(tile,land.box,Color("181a1e"),black,260.)
 	land.batch(tile,land.box,Color("909597"),supports,260.)
+
+static func warning(land,tile,k:int,dir:int,hazard:String):
+	var j:=168 if dir>0 else 88
+	var s:=k*256.+j
+	if dir>0 and absf(s-land.station_s(s))<134.:return
+	var x:=13.*dir
+	var mid:Vector2=land.axis(s)
+	var y:float=land.height_at(x,s,mid,land.terrain(s))
+	var pos:=Vector3(mid.x+x,y+2.45,-j)
+	land.obstacles[k].append(Vector3(pos.x,pos.z,.14))
+	var leg:=[]
+	var board:=[]
+	part(leg,pos-Vector3.UP*1.43,Vector3(.18,3.1,.18))
+	part(board,pos,Vector3(3.7,1.52,.12))
+	land.batch(tile,land.box,Color("818991"),leg,240.)
+	land.batch(tile,land.box,Color("ffbf39"),board,280.)
+	var label:=Label3D.new()
+	label.text={"Bridge":"BRIDGE","Tunnel":"TUNNEL","Ghat":"BENDS"}[hazard]
+	label.font_size=64
+	label.pixel_size=.009
+	label.rotation.y=0. if dir>0 else PI
+	label.modulate=Color("15191c")
+	label.outline_size=0
+	label.position=pos+Vector3.BACK*dir*.08
+	label.visibility_range_end=245.
+	tile.add_child(label)

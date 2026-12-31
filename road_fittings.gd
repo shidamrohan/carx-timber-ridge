@@ -17,7 +17,7 @@ func setup(land):
 			var b: Vector2=roads.sample(id,(m+8)/length)
 			var p := (a+b)*.5
 			if junctions.get_pixelv(Vector2i((p+Crossings.ORIGIN)*.25)).r>.03: continue
-			if absf(p.y-land.channel(p.x))<65 or p.distance_squared_to(Vector2(-350,50))<32*32: continue
+			if absf(p.y-land.channel(p.x))<65 or p.distance_squared_to(preload("res://flyover.gd").nearest(p))<32*32: continue
 			var tile := Vector2i((p/land.TILE).floor())
 			if not by_tile.has(tile): by_tile[tile]=[]
 			var f := (b-a).normalized()
@@ -39,6 +39,11 @@ func setup(land):
 					rails[cell].append([a+offset,b+offset])
 			by_tile[tile].append([a,b,offset,m])
 
+func register(a:Vector2,b:Vector2):
+	var key:=Vector2i(((a+b)/32.).floor())
+	if not rails.has(key):rails[key]=[]
+	rails[key].append([a,b])
+
 func contact(p: Vector2) -> Vector2:
 	var k := Vector2i((p/16.).floor())
 	for x in range(-1,2):
@@ -47,6 +52,7 @@ func contact(p: Vector2) -> Vector2:
 			if not rails.has(cell): continue
 			for pair in rails[cell]:
 				var diff := p-Geometry2D.get_closest_point_to_segment(p,pair[0],pair[1])
+				if diff.length_squared()<.000001:return (pair[1]-pair[0]).normalized().orthogonal()*1.1
 				if diff.length_squared()<1.21: return diff.normalized()*(1.1-diff.length())
 	return Vector2.ZERO
 

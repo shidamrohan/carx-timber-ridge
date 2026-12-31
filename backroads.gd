@@ -7,7 +7,7 @@ const COUNTRY = {
 	"Mill Road": [-49,-14,-43,-13,-40,-10,-34,-9,-32,-5,-30,-3,-25,1,-19,3],
 	"Timberline": [-46,-30,-42,-32,-38,-36,-35,-38,-32,-37,-31,-32,-29,-27],
 	"Quarry Cut": [-30,-19,-26,-15,-22,-16,-18,-15,-15,-18,-11,-18,-6,-20],
-	"Orchard Lane": [-19,3,-16,1,-15,-3,-12,-4,-9,1],
+	"Orchard Lane": [-19,3,-16.6,2.8,-15.95,2.4,-15.75,1.85,-15.75,1.55,-15.75,.5,-15.75,-.55,-15.75,-.85,-15.6,-1.6,-15,-3,-12,-4,-9,1],
 	"Stonemill": [-8,-9,-4,-10,0,-8,3,-8,7,-4,12,-5,16,-10,19,-15],
 	"River Plain": [12,1,16,4,20,3,22,0,26,4],
 	"Sandstone Road": [25,-24,31,-22,33,-18,39,-21,42,-18,47,-18,53,-14],
@@ -73,6 +73,16 @@ static func append_to(roads):
 					raw.append((-350.+sx*path[i])*.01)
 					raw.append((50.+sz*path[i+1])*.01)
 				add(roads,quadrant+(" loop" if path==loop else " slip"),2,raw)
+
+	# Four directional slips meet the flat approaches beyond the Orchard deck.
+	for sx in [-1,1]:
+		for sz in [-1,1]:
+			var name := "Orchard "+("N" if sz<0 else "S")+("W" if sx<0 else "E")
+			var raw := []
+			for pt in [Vector2(230,0),Vector2(175,9),Vector2(113,23),Vector2(72,39),Vector2(39,65),Vector2(16,94),Vector2(0,135)]:
+				raw.append((-1575.+sx*pt.x)*.01)
+				raw.append((50.+sz*pt.y)*.01)
+			add(roads,name,2,raw)
 
 static func add(roads,title: String,kind: int,raw: Array):
 	roads.NAMES.append(title)

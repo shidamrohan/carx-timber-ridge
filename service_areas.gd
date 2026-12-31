@@ -4,6 +4,7 @@ var sites := {}
 var starts := []
 var blocks := []
 var boxes := {}
+var roofs:Array[Transform3D]=[]
 var lots := PackedVector4Array()
 var land
 
@@ -92,17 +93,19 @@ func label(at: Vector3,title: String,height: float,color:=WHITE,yaw:=0.):
 	node.visibility_range_end=280. if height>.35 else 62.
 	land.add_child(node)
 
-func flush():
+func flush(walkable:=false):
 	for color in boxes:
+		if color==GLASS and not walkable:
+			preload("res://night_windows.gd").build(land,boxes[color])
+			continue
 		var mesh := BoxMesh.new()
-		if color==LIT or color==GLASS:
+		if color==LIT:
 			var mat := StandardMaterial3D.new()
 			mat.albedo_color=color
-			mat.roughness=.15 if color==GLASS else .45
-			if color==LIT:
-				mat.emission_enabled=true
-				mat.emission=LIT
-				mat.emission_energy_multiplier=1.4
+			mat.roughness=.45
+			mat.emission_enabled=true
+			mat.emission=LIT
+			mat.emission_energy_multiplier=1.4
 			mesh.material=mat
 		land.batch(land,mesh,color,boxes[color],500.)
 	boxes.clear()
@@ -126,6 +129,7 @@ func contact(p: Vector2) -> Vector2:
 	return Vector2.ZERO
 
 func canopy(compact: bool):
+	roofs.append(Transform3D(frame,origin))
 	var width := 17. if compact else 26.
 	var depth := 9. if compact else 13.
 	box(Vector3(0,5.76,0),Vector3(width,.96,depth),NAVY)
@@ -184,6 +188,7 @@ func canopy(compact: bool):
 		light.distance_fade_begin=48.
 		light.distance_fade_length=34.
 		land.add_child(light)
+		light.add_to_group("night_lamps")
 
 func storefront(walkable:=false):
 	if not walkable:

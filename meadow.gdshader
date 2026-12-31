@@ -1,6 +1,8 @@
 shader_type spatial;
 render_mode cull_disabled;
+#include "res://breeze.gdshaderinc"
 uniform vec4 vehicle;
+uniform bool cereal=false;
 varying vec3 tint;
 void vertex(){
 	vec3 root=MODEL_MATRIX[3].xyz;
@@ -13,11 +15,14 @@ void vertex(){
 	vec3 color=mix(vec3(.245,.39,.129),vec3(.68,.558,.325),field);
 	color=mix(color,vec3(.14,.29,.088),forest*.81);
 	color=mix(color,mix(vec3(.38,.35,.20),vec3(.67,.535,.32),field),dry);
+	if(cereal) color=mix(vec3(.32,.39,.082),vec3(.81,.59,.21),.42+.31*sin(root.x*.11+root.z*.014)+.2*UV.x);
 	tint=color*mix(.62,1.25,f)*(.87+.28*UV.x);
 	float d=distance(root,CAMERA_POSITION_WORLD);
-	float gust=sin(root.x*.37+root.z*.22+TIME*1.9)+.32*sin(root.z*1.06+TIME*3.2);
-	VERTEX.xz+=vec2(.081,.046)*f*f*gust;
-	VERTEX.xz+=vec2(.089,.045)*f*f;
+	vec2 gust=wind_field(root.xz,TIME);
+	vec3 bend=transpose(mat3(MODEL_MATRIX))*vec3(gust.x,0.,gust.y);
+	VERTEX.xz+=bend.xz*.168*f*f;
+	VERTEX.y-=.045*f*f*dot(gust,gust);
+	tint*=1.+.085*f*gust.x;
 	VERTEX.y+=.056*sin(f*3.14159);
 	vec2 delta=root.xz-vehicle.xy;
 	vec2 along=vehicle.zw;
@@ -27,7 +32,7 @@ void vertex(){
 	VERTEX.y*=1.-.89*pressure;
 	VERTEX.x+=f*.19*pressure;
 	tint*=1.-.43*pressure;
-	VERTEX.y-=smoothstep(30.,70.,d)*max(0.,VERTEX.y+.14);
+	VERTEX.y-=smoothstep(cereal?108.:30.,cereal?163.:70.,d)*max(0.,VERTEX.y+.14);
 }
 void fragment(){
 	NORMAL=normalize((VIEW_MATRIX*vec4(0.,1.,0.,0.)).xyz);

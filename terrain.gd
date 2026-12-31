@@ -73,7 +73,12 @@ func elevation(x: float,z: float) -> float:
 	var index := (int(z/STEP)+832)*SIDE+int(x/STEP)+832
 	if heights[index]==INF:
 		heights[index]=compute_height(x,z)
+	if sand_ready and x>2550. and x<6060. and absf(z-channel(x))>110.:
+		return heights[index]+sand.dunes(self,x,z,index)
 	return heights[index]
+
+var sand_ready:=false
+var sand:=preload("res://dunes.gd").new()
 
 func compute_height(x: float,z: float) -> float:
 	# Let the river continue through the graded road embankments.
@@ -131,6 +136,15 @@ func grade_roads():
 		for i in range(1,line.size()):
 			var a := line[i-1]
 			var b := line[i]
+			var bank:=0.
+			if a.y< -1550. and roads.tiers[id]==2 and i>5 and i+5<line.size():
+				var in_tunnel:bool=roads.NAMES[id]=="Red Ridge Pass" and a.x>1860 and a.x<2310 and a.y< -3110
+				if not in_tunnel:
+					var incoming:=a-line[i-5]
+					var outgoing:=line[i+5]-a
+					var curve:=incoming.angle_to(outgoing)/maxf(1.,.5*(incoming.length()+outgoing.length()))
+					var rate:=smoothstep(.0015,.022,absf(curve))
+					bank=-signf(curve)*tan(deg_to_rad(roads.Profiles.BANK_DEG))*rate
 			var center := Vector2i((a/GRID).round())
 			for z in range(-10,11):
 				for x in range(-10,11):
@@ -148,7 +162,7 @@ func grade_roads():
 					if d>=38 or d>=nearest.get(k,40.):
 						continue
 					nearest[k]=d
-					pavement[k]=lerpf(road_height(q),road_height(p),smoothstep(18,38,d))
+					pavement[k]=lerpf(road_height(q)+bank*(b-a).normalized().cross(p-q)*(1.-smoothstep(7.,18.,d)),road_height(p),smoothstep(18,38,d))
 
 func natural_height(x: float,z: float) -> float:
 	var north := 1-smoothstep(-4300,-600,z)
@@ -201,6 +215,7 @@ func _ready():
 	fittings.setup(self)
 	crossings.build(self)
 	stations.install(self)
+	sand_ready=true
 	highway_furniture()
 	for y in N-1:
 		for x in N-1:
@@ -243,9 +258,10 @@ func furnish(id: int):
 		for side in [-1.,1.]:
 			var q: Vector2=p+right*side*15.3
 			var data := roads.at(q)
-			if data.r>.17 or data.g>.335 or stations.reserved(q):
+			if data.r>.10 or data.g>.295 or stations.reserved(q):
 				continue
 			var base := point(q)
+			fittings.register(q-f*.08,q+f*.08)
 			posts.append(Transform3D(Basis.from_scale(Vector3(.15,1.02,.15)),base+Vector3.UP*.47))
 			bands.append(Transform3D(Basis.from_scale(Vector3(.158,.27,.158)),base+Vector3.UP*.77))
 			reflectors.append(Transform3D(Basis.from_scale(Vector3(.165,.115,.165)),base+Vector3.UP*.79))
@@ -325,7 +341,9 @@ func build(k: Vector2i):
 	add_child(surface)
 	tiles[k]=surface
 	tile_keys[k]=[]
-	scatter(surface,k)
+	var rural:=preload("res://countryside.gd").new()
+	rural.build(self,surface,k)
+	scatter(surface,k,rural.plots)
 	fittings.populate(self,surface,k)
 	forest.details(self,surface,k)
 
@@ -357,7 +375,8 @@ func cone(top: float) -> Mesh:
 	mesh.height=1
 	return mesh
 
-func scatter(tile: Node3D,k: Vector2i):
+func scatter(tile: Node3D,k: Vector2i,plot:=Rect2()):
+	var buildings:PackedVector2Array=tile.get_meta("homes",PackedVector2Array())
 	var rng := RandomNumberGenerator.new()
 	rng.seed=715+k.x*101+k.y
 	var trunks := []
@@ -373,6 +392,12 @@ func scatter(tile: Node3D,k: Vector2i):
 	var lush := absf(mid.y-channel(mid.x))<750 or (mid.x< -900 and mid.y> -1000 and mid.y<3500)
 	for i in (1900 if lush else 820):
 		var p := Vector2(k)*TILE+Vector2(rng.randf(),rng.randf())*TILE
+		if plot.has_point(p):continue
+		if not buildings.is_empty():
+			var blocked:=false
+			for home in buildings:
+				if home.distance_squared_to(p)<115.:blocked=true
+			if blocked:continue
 		if stations.reserved(p): continue
 		var road := roads.at(p)
 		if maxf(road.r,road.g*17./14.)>.055:
@@ -535,6 +560,7 @@ func collision(p: Vector2) -> Vector2:
 		for z in range(-1,2):
 			for obj in obstacles.get(k+Vector2i(x,z),[]):
 				var d := p-Vector2(obj.x,obj.y)
+				if d.length_squared()<.000001:return Vector2.RIGHT*(obj.z+1.04)
 				if d.length()<obj.z+1.04:
 					return d.normalized()*(obj.z+1.04-d.length())
 	return Vector2.ZERO

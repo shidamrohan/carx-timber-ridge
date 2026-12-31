@@ -30,7 +30,7 @@ func run():
 					bad+=1
 				samples+=1
 	print("Clearance samples ",samples," failures ",bad)
-	for view in ["crossvale","bridge"]:
+	for view in ([] if DisplayServer.get_name()=="headless" else ["crossvale","bridge"]):
 		if view=="crossvale":
 			game.teleport(Vector2(-1220,50),Vector2.RIGHT,3)
 		else:
@@ -45,4 +45,6 @@ func run():
 	assert(kit.pool[0].visible and kit.pool[0].light_energy>0.)
 	kit.update(Vector2(5800,-5100))
 	assert(not kit.pool[0].visible)
+	game.queue_free()
+	await create_timer(.25).timeout
 	quit(int(bad>0))

@@ -5,7 +5,7 @@ func run():
 	root.add_child(game)
 	game.set_physics_process(false)
 	game.hud.hide()
-	for s in [0,580,637,665,1150,1650]:
+	for s in [0,580,637,665,1150,3700]:
 		game.land.shift(s-game.land.base)
 		game.land.stream(s,true)
 		game.p=Vector2.ZERO
@@ -16,7 +16,7 @@ func run():
 		game.align_vehicle()
 		game.views.place(game,1.,0,false,false)
 		assert(game.evening.drops.multimesh.instance_count==5000)
-		assert(game.evening.emitters[0].emitting==(s not in [637,1650]))
+		assert(game.evening.emitters[0].emitting==(s not in [637,3700]))
 		for i in 24:
 			if s==580:
 				game.p+=game.velocity/60.

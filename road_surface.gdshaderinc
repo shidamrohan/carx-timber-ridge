@@ -1,6 +1,9 @@
 uniform vec4 lots[4];
 uniform vec4 chassis;
 uniform float rain;
+uniform vec4 canopy;
+uniform vec2 canopy_axis;
+uniform float lamp_power;
 uniform sampler2D junctions : filter_linear, repeat_disable;
 uniform sampler2D roads : filter_linear, repeat_disable;
 uniform sampler2D earth_diff : source_color, filter_linear_mipmap_anisotropic, repeat_enable;
@@ -15,6 +18,7 @@ uniform sampler2D tar_rough : filter_linear_mipmap, repeat_enable;
 varying vec3 pos;
 varying float slope;
 
+#include "res://asphalt_wear.gdshaderinc"
 float line_mask(float d,float radius,float aa){
 	return (1.-smoothstep(max(0.,radius-aa),radius+aa,d))*min(1.,radius*1.8/aa);
 }
@@ -107,6 +111,12 @@ void fragment(){
 	float rumble=groove*smoothstep(.1,.52,ribs)*highway*(1.-smoothstep(9.,36.,dist))*(1.-merge);
 	asphalt=mix(asphalt,soil*.61,.19*shoulder+.53*gravel);
 	asphalt*=1.-.32*rumble;
+	float fine=texture(tar_diff,p*1.31).r;
+	asphalt=age_pavement(asphalt,p,lane_pos,fine,aa,pavement*closeup*(1.-street));
+	float chip_edge=(1.-smoothstep(.08,1.17,abs(rim+.28+.32*edge)))*closeup;
+	asphalt=mix(asphalt,soil*.59+grit*.4,chip_edge*.68);
+	float hatch=smoothstep(.53,.68,abs(sin((p.x+p.y)*1.4)));
+	asphalt=mix(asphalt,vec3(.77,.57,.21),.32*hatch*highway*(1.-merge)*(1.-smoothstep(.62,.77,lateral))*closeup);
 	float chip=clamp(.68+.4*wear+.31*grit.r+.16*grain,.6,.98);
 	float paint=chip*(1.-street)*(1.-merge);
 	float white=line_mask(abs(lateral-travel),.078,aa);
@@ -125,7 +135,7 @@ void fragment(){
 	asphalt=mix(asphalt,vec3(.85,.84,.76),max(white,lane*dash*highway)*paint);
 	asphalt=mix(asphalt,vec3(.97,.64,.115),mix(divider,median,highway)*paint);
 	asphalt=mix(asphalt,vec3(.115,.103,.085),highway*(1.-smoothstep(.78,.96,lateral))*(1.-merge)*.78);
-	base=mix(base,soil*.72,smoothstep(-2.4,-.21,rim+edge*.42));
+	base=mix(base,soil*.72+grit*.31*chip_edge,smoothstep(-2.9,-.21,rim+edge*.42));
 	float apron=0.;
 	float panel_gap=0.;
 	for(int i=0;i<4;i++){
@@ -150,7 +160,7 @@ void fragment(){
 	float ditch=smoothstep(1.2,2.,-road.y)*(1.-smoothstep(2.,3.4,-road.y));
 	ALBEDO*=1.-.27*ditch*(1.-apron);
 	float damp=max(rain,shore*.53);
-	float pool=smoothstep(.45,.67,patch*.72+grain*.35+.14*rut)*damp*smoothstep(.94,1.,slope)*max(pavement,trail*.72);
+	float pool=smoothstep(.73-.28*damp,.92-.28*damp,patch*.72+grain*.35+.14*rut+.065*shoulder)*smoothstep(.02,.52,damp)*smoothstep(.94,1.,slope)*max(pavement,trail*.72);
 	ALBEDO*=1.-.16*damp-.13*pool;
 	float sweep=.5+.5*sin(dot(p,vec2(.017,.009))+.7*sin(p.y*.027)+TIME*.021);
 	ALBEDO*=.94+.06*sweep;
@@ -159,11 +169,20 @@ void fragment(){
 	n.xy=mat2(vec2(.8,-.6),vec2(.6,.8))*n.xy;
 	NORMAL_MAP=mix(n*.5+.5,texture(earth_nor_gl,uv).rgb,blend);
 	NORMAL_MAP=mix(NORMAL_MAP,texture(tar_nor_gl,tar_uv).rgb,pavement);
-	NORMAL_MAP_DEPTH=mix(.72+.19*tracks*trail,.39+.28*gravel+.3*rumble,pavement)*(1.-.77*pool)*(1.-.75*desert*(1.-pavement)*(1.-packed_trail));
+	NORMAL_MAP_DEPTH=mix(.72+.19*tracks*trail,.39+.28*gravel+.3*rumble,pavement)*(1.-.98*pool)*(1.-.75*desert*(1.-pavement)*(1.-packed_trail));
 	ROUGHNESS=clamp(mix(texture(meadow_rough,field).r,texture(earth_rough,uv).r,blend)-.19*shore,.53,1.);
 	ROUGHNESS=mix(ROUGHNESS,clamp(texture(tar_rough,tar_uv).r-.11*rut,.55,.93),pavement);
 	ROUGHNESS=max(ROUGHNESS,.84*desert*(1.-pavement));
 	ROUGHNESS=mix(ROUGHNESS,.36+.22*patch-.065*rut,rain*mix(.26,.78,max(pavement,trail)));
-	ROUGHNESS=mix(ROUGHNESS,.21,pool);
-	SPECULAR=.22+.19*pavement+.13*pool;
+	ROUGHNESS=mix(ROUGHNESS,.06,pool);
+	SPECULAR=.22+.19*pavement+.25*pool;
+	if(canopy.w>.5 && pool>.01 && apron>.01){
+		vec3 ray=mat3(INV_VIEW_MATRIX)*reflect(-VIEW,NORMAL);
+		vec3 hit=pos-canopy.xyz+ray*(5.17+canopy.y-pos.y)/max(ray.y,.035);
+		vec2 q=abs(vec2(dot(hit.xz,vec2(canopy_axis.y,-canopy_axis.x)),dot(hit.xz,canopy_axis)));
+		float row=min(q.x,abs(q.x-8.));
+		float panels=(1.-smoothstep(1.35,1.93,row))*(1.-smoothstep(.12,.5,abs(q.y-1.34)));
+		float strip=(1.-smoothstep(.02,.26,abs(q.y-4.42)))*(1.-smoothstep(12.,13.,q.x));
+		EMISSION+=vec3(1.,.88,.72)*(panels+.62*strip)*pool*apron*(.32+lamp_power);
+	}
 }

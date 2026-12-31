@@ -45,7 +45,7 @@ func visit(game,sectors: Dictionary,cell_size: float):
 			for entry in sectors.get(cell+Vector2i(x,y),[]):
 				var id: int=entry[2]
 				if id<0 or seen.has(entry[3]) or p.distance_squared_to(entry[0])>75*75: continue
-				if absf(p.x+350)<15 and absf(p.y-50)<15 and (game.on_deck!=(roads.NAMES[id]=="Crossvale Parkway")): continue
+				if minf(absf(p.x+350),absf(p.x+1575))<15 and absf(p.y-50)<15 and (game.on_deck!=(roads.NAMES[id] in ["Crossvale Parkway","Orchard Lane"])): continue
 				var direction: Vector2=entry[1]-entry[0]
 				if absf(direction.normalized().dot(game.velocity.normalized()))<.75: continue
 				var q := Geometry2D.get_closest_point_to_segment(p,entry[0],entry[1])

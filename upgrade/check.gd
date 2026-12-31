@@ -40,11 +40,11 @@ func run():
 			assert(v.abs().x<6000 and v.abs().y<5400)
 			if roads.kind(v)<roads.TYPES[id]:
 				missing+=1
-			if land.props.contact(v)!=Vector2.ZERO: hits+=1
+			if land.collision(v)!=Vector2.ZERO: hits+=1
 			if land.wet(v):
 				water+=1
 			var h: float=land.ground(v)
-			if roads.NAMES[id]=="Crossvale Parkway": h+=game.Flyover.lift(v)
+			if roads.NAMES[id] in ["Crossvale Parkway","Orchard Lane"]: h+=game.Flyover.lift(v)
 			if absf(h-last)/step>worst:
 				worst=absf(h-last)/step
 				location=v
@@ -60,6 +60,11 @@ func run():
 	radii.close()
 	assert(land.props.fuel.size()==7 and land.props.monuments.size()==7)
 	print("FUEL ",land.props.fuel," BRIDGES ",land.bridges.size()," JUMPS ",land.jumps)
+	if DisplayServer.get_name()=="headless":
+		game.queue_free()
+		await create_timer(.35).timeout
+		quit()
+		return
 	var vp := SubViewport.new()
 	vp.size=Vector2i(1792,1280)
 	vp.disable_3d=true

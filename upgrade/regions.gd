@@ -5,6 +5,7 @@ var groups := {}
 var solid := {}
 var lamps := []
 var monuments := PackedVector2Array()
+var tunnel_path:=PackedVector2Array()
 var crags := []
 var fuel := PackedVector2Array()
 var fuel_frames := []
@@ -25,7 +26,17 @@ func box(pos: Vector3,size: Vector3,color: Color,frame:=Basis.IDENTITY):
 
 func flush():
 	for g in groups.values():
-		land.batch(self,BoxMesh.new(),g[0],g[1],float(g[2]))
+		var frames:Array=g[1]
+		if g[0]==INK:
+			var windows:=[]
+			var dark:=[]
+			for tr in frames:
+				if tr.basis.z.length()<.2 and tr.basis.y.length()>1.4 and sin(tr.origin.x+tr.origin.z)>-.25:
+					windows.append(tr)
+				else:dark.append(tr)
+			preload("res://night_windows.gd").build(self,windows)
+			frames=dark
+		land.batch(self,BoxMesh.new(),g[0],frames,float(g[2]))
 	groups.clear()
 
 func block(p: Vector2,r: float):
@@ -40,6 +51,7 @@ func contact(p: Vector2) -> Vector2:
 		for y in range(-1,2):
 			for hit in solid.get(cell+Vector2i(x,y),[]):
 				var diff := p-Vector2(hit.x,hit.y)
+				if diff.length_squared()<.000001:return Vector2.RIGHT*(hit.z+1.)
 				if diff.length()<hit.z+1:
 					return diff.normalized()*(hit.z+1-diff.length())
 	return Vector2.ZERO
@@ -108,9 +120,19 @@ func town(i: int):
 		box(pos+front*7.6+Vector3.UP*.075,Vector3(21,.19,3.1),CONCRETE,basis)
 		for slot in range(-2,3):
 			box(pos+front*6.08+across*slot*3.2+Vector3.UP*2.8,Vector3(1.8,2,.14),INK,basis)
+		for floor_id in range(1,int((height-1.)/3.)):
+			for slot in range(-2,3):
+				var window:=pos+front*6.09+across*slot*3.2+Vector3.UP*(2.2+floor_id*3.)
+				box(window,Vector3(2.,1.75,.14),INK,basis)
+				box(window+front*.1,Vector3(.09,1.77,.08),wall,basis)
+				box(window+front*.23-Vector3.UP*.9,Vector3(2.27,.14,.59),CONCRETE,basis)
+		for side in [-1.,1.]:
+			box(pos+across*side*8.24+front*6.09+Vector3.UP*height*.5,Vector3(.16,height,.16),roof,basis)
+			box(pos+across*side*5.1+front*6.75+Vector3.UP*3.95,Vector3(5.34,.18,1.65),roof,basis*Basis(Vector3.RIGHT,.21))
 		box(pos+front*6.17+Vector3.UP*1.5,Vector3(1.6,3,.22),roof,basis)
 		box(pos+front*7.+Vector3.UP*3.3,Vector3(3.2,.21,2.2),roof,basis)
 		var light := pos+front*8+across*9
+		block(Vector2(light.x,light.z),.16)
 		box(light+Vector3.UP*3.3,Vector3(.15,6.6,.15),INK)
 		box(light+Vector3.UP*6.6,Vector3(1.4,.28,.55),GOLD,basis)
 		lamps.append(light+Vector3.UP*6.25)
@@ -187,6 +209,7 @@ func roadworks():
 			var tunnel: bool = id==12 and p.x>1910 and p.x<2260 and p.y< -3160
 			lod=580
 			if tunnel:
+				tunnel_path.append(p)
 				box(base+Vector3.UP*7.3,Vector3(17,1.4,6.6),CONCRETE,basis)
 				var mound := sin(clampf((p.x-1900.)/360.,0.,1.)*PI)
 				for signum in [-1.,1.]:
@@ -210,6 +233,9 @@ func roadworks():
 					var offset: Vector2=side*(w+.35)*d
 					var edge: Vector3=land.point(p+offset)
 					if tunnel:
+						box(base+basis.x*(w+.25)*d+Vector3.UP*.32,Vector3(.6,.65,6.32),INK,basis)
+						box(base+basis.x*(w+.2)*d+Vector3.UP*1.26,Vector3(.25,.18,6.32),GOLD,basis)
+						box(base+basis.x*(w+.24)*d+Vector3.UP*4.91,Vector3(.28,.35,6.32),STEEL,basis)
 						box(base+basis.x*(w+1.)*d+Vector3.UP*3,Vector3(1.4,7.5,6.55),CONCRETE,basis)
 					else:
 						for h in [.74,.95]:
@@ -226,7 +252,12 @@ func roadworks():
 					block(p+offset+f*1.5,.16)
 					block(p+offset-f*1.5,.16)
 			elif id in [8,9,10,13,14,20] and m%42==0 and absf(p.y-land.channel(p.x))>68:
+				var mask:Color=roads.at(p+side*(w+2.))
+				if mask.r>.1 or mask.g>.3:
+					previous=Vector2.ZERO
+					continue
 				var pole: Vector3=land.point(p+side*(w+2.))
+				block(p+side*(w+2.),.16)
 				box(pole+Vector3.UP*4.3,Vector3(.24,9,.24),Color("694831"))
 				box(pole+Vector3.UP*8,Vector3(3,.2,.2),INK,basis)
 				if previous!=Vector2.ZERO and m%210!=0:
@@ -238,10 +269,20 @@ func roadworks():
 				var right := b-side*9
 				if land.roads.kind(left)==0 and land.roads.kind(right)==0:
 					var post: Vector3=land.point(left)
+					for j in 5:block(left.lerp(right,j*.25),.11)
 					box(post+Vector3.UP*.64,Vector3(.19,1.5,.19),Color("725239"))
 					for height in [.46,1.]:
 						beam(post+Vector3.UP*height,land.point(right)+Vector3.UP*height,.09,.16,Color("967451"))
 			lod=0
+
+# Keep colliders in their owning chunk so the terrain streamer removes
+# them together with the visible log or rock.
+func obstacle(k:Vector2i,p:Vector2,r:float):
+	var cell:=Vector2i((p/land.CELL).floor())
+	if not land.obstacles.has(cell):
+		land.obstacles[cell]=[]
+		land.tile_keys[k].append(cell)
+	land.obstacles[cell].append(Vector3(p.x,p.y,r))
 
 func decorate(tile: Node3D,k: Vector2i):
 	var rng := RandomNumberGenerator.new()
@@ -261,10 +302,23 @@ func decorate(tile: Node3D,k: Vector2i):
 			reeds.append(Transform3D(Basis.from_scale(Vector3(1.7,2.3,1.7)),pos))
 		elif p.x>2700 and d>180:
 			if p.y>1850 and p.y<3100 and absf(p.x-4050-175*sin(p.y*.006))<53 and c.g==0:
+				var local:=p-Vector2(k)*400.
+				if local.x<10 or local.y<16 or local.x>390 or local.y>384:continue
+				var clear:=true
+				for x in [-14.,-7.,0.,7.,14.]:
+					for z in [-19.,-10.,0.,10.,19.]:
+						var road:Color=land.roads.at(p+Vector2(x,z))
+						if maxf(road.g,road.r)>.01:clear=false
+				if not clear:continue
+				for dx in [-7.,7.]:
+					for dz in [-12.,0.,12.]:obstacle(k,p+Vector2(dx,dz),7.6)
 				walls.append(Transform3D(Basis.from_scale(Vector3(15,35+sin(p.x)*12,21)),pos))
 			elif i%2==0:
 				dry.append(Transform3D(Basis.from_scale(Vector3(1.6,.78,1.6)),pos))
 		elif i<22 and land.in_jungle(p,d) and d>30:
+			var offset:=Vector2(sin(p.x),cos(p.x))*1.47
+			if Vector2i(((p+offset)/400.).floor())!=k or Vector2i(((p-offset)/400.).floor())!=k:continue
+			for factor in [-1.,0.,1.]:obstacle(k,p+offset*factor,.21)
 			logs.append(Transform3D(Basis(Vector3.UP,p.x)*Basis(Vector3.RIGHT,PI*.5)*Basis.from_scale(Vector3(.23,4,.23)),pos+Vector3.UP*.17))
 	land.batch(tile,land.cone(.76),Color("583b2a"),logs,390.)
 	land.batch(tile,land.forest.grass,Color.WHITE,reeds,380.)

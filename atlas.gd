@@ -113,6 +113,7 @@ func _ready():
 		if absf(point.x)<=6000: river.append(point)
 	places.merge(game.land.stations.sites)
 	places["Crossvale"]=Vector2(-350,50)
+	places["Orchard Interchange"]=Vector2(-1575,50)
 
 func open_map():
 	focus=game.p

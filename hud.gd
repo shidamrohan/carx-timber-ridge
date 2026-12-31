@@ -127,7 +127,35 @@ func minimap(game,c: Vector2,speed: float):
 		label(c-Vector2(0,135),gps.title,18,CYAN,true)
 		label(c-Vector2(0,113),gps.distance_text(),16)
 
+func driving_status(game,c:Vector2):
+	var d=game.drive
+	if game.climate.notice>0. or help:
+		var hint:String=game.climate.message if not help else "U   Time     T   Rain     Y   Storm     L   Lights"
+		label(Vector2(get_viewport_rect().size.x*.5,201),game.climate.clock_text()+"     "+hint,16,LIME,true)
+	if game.views.notice>0.:
+		label(c-Vector2(0,226),game.views.NAMES[game.views.mode].to_upper(),16,LIME,true)
+	if help:
+		label(Vector2(get_viewport_rect().size.x*.5,176),"C   Cycle view      Right drag   Orbit      B   Rear camera      Arrows   Look      I   Ignition      N   Horn",16,WHITE)
+	if not d.ignition:
+		label(c-Vector2(0,125),"I   Start engine",16,LIME,true)
+		return
+	if d.overturned:
+		var key:="Backspace" if "mission" in game and game.mission else "R"
+		label(c-Vector2(0,125),key+"   Recover",17,LIME,true)
+		return
+	if help or d.notice>0.:
+		var at:=c-Vector2(0,163)
+		draw_rect(Rect2(at-Vector2(126,42),Vector2(252,86)),INK)
+		label(at-Vector2(0,17),"%s    •    %d hp    •    %d Nm"%[d.SYSTEMS[d.drivetrain],roundi(d.horsepower),roundi(d.engine_torque)],16,LIME,true)
+		label(at+Vector2(0,5),"J   ABS %s      K   TC %s"%["ON" if d.abs_enabled else "OFF","ON" if d.tc_enabled else "OFF"],14)
+		label(at+Vector2(0,28),"V   Drive    •    Shift   35% gas",14,WHITE)
+	elif d.abs_active or d.tc_active or d.air>.15 or absf(d.slip_angle)>.18 and game.velocity.length()>6.:
+		var status:="ABS" if d.abs_active else ("TC" if d.tc_active else "SLIDE")
+		if d.air>.15:status="AIR   %.1f m"%d.air
+		label(c-Vector2(0,114),status,14,LIME,true)
+
 func speedometer(game,c: Vector2,speed: float):
+	driving_status(game,c)
 	var start := deg_to_rad(140)
 	var sweep := deg_to_rad(260)
 	var frac := clampf(speed/440.,0,1)

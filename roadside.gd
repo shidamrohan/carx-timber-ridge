@@ -12,6 +12,7 @@ var pool := []
 var dividers := 0
 var poles := PackedVector2Array()
 var walls := []
+var boards:=PackedVector2Array()
 
 func part(kind: String,color: Color,at: Vector3,frame: Basis,size: Vector3):
 	var key := Vector2i((Vector2(at.x,at.z)/400.).floor())
@@ -42,9 +43,7 @@ func lamp(land,p: Vector2,inward: Vector2,tall: bool):
 	register(land,p-inward*.11,p+inward*.11)
 
 func register(land,a: Vector2,b: Vector2):
-	var cell := Vector2i(((a+b)/32.).floor())
-	if not land.fittings.rails.has(cell): land.fittings.rails[cell]=[]
-	land.fittings.rails[cell].append([a,b])
+	land.fittings.register(a,b)
 
 func clear_site(land,p: Vector2) -> bool:
 	var c: Color=land.roads.at(p)
@@ -141,6 +140,7 @@ func install(land):
 					var v := Vector2.from_angle(i*PI*.5+offset)
 					lamp(land,center+v*33.,-v,false)
 					if poles.size()>before: break
+	wayfinding(land)
 	flush(land)
 	for i in 4:
 		var light := SpotLight3D.new()
@@ -152,6 +152,74 @@ func install(land):
 		light.visible=false
 		land.add_child(light)
 		pool.append(light)
+
+func board(land,p:Vector2,forward:Vector2,caption:String,warning:=false)->bool:
+	var across:=-forward.orthogonal()
+	var width:=2.45 if warning else 5.9
+	for v in [-.55,0.,.55]:
+		var q:Vector2=p+across*width*v
+		if not clear_site(land,q) or land.stations.reserved(q):return false
+	for prior in boards:
+		if p.distance_squared_to(prior)<44.*44.:return false
+	boards.append(p)
+	var frame:=Basis.looking_at(Vector3(forward.x,0,forward.y))
+	var center:Vector3=land.point(p)+Vector3.UP*(2.49 if warning else 3.48)
+	for side in [-1.,1.]:
+		var q:Vector2=p+across*side*width*.32
+		var base:Vector3=land.point(q)
+		var h:=maxf(.6,center.y-base.y)
+		part("box",STEEL,base+Vector3.UP*(h*.5-.12),frame,Vector3(.14,h+.42,.14))
+		register(land,q-forward*.07,q+forward*.07)
+	var height:=1.34 if warning else 2.18
+	part("box",CONCRETE,center,frame,Vector3(width,height,.14))
+	part("box",AMBER if warning else Color("075641"),center+frame.z*.079,frame,Vector3(width-.12,height-.12,.044))
+	var label:=Label3D.new()
+	label.text=caption
+	label.modulate=BASE if warning else LED
+	label.font_size=60
+	label.outline_size=0
+	label.pixel_size=.0067 if warning else .0091
+	label.transform=Transform3D(frame,center+frame.z*.115)
+	label.visibility_range_end=255.
+	land.add_child(label)
+	return true
+
+func wayfinding(land):
+	var roads=land.roads
+	for spec in [["Timberline","Cedar Hollow"],["Vale Market","Juniper Vale"],["Basin Spur","Amber Basin"],["Cedar Link","Elk Crossing"],["High Pasture","North Spur"],["South Market","Juniper Vale"],["River Plain","Pine Bend"]]:
+		var id:int=roads.NAMES.find(spec[0])
+		if id<0:continue
+		var town:Vector2=preload("res://atlas.gd").PLACES[spec[1]]
+		var line:PackedVector2Array=roads.lines[id]
+		var best:=INF
+		var stop:=0.
+		for i in line.size():
+			if town.distance_squared_to(line[i])<best:
+				best=town.distance_squared_to(line[i])
+				stop=roads.lengths[id][i]
+		if best>300.*300.:continue
+		var length:float=roads.lengths[id][-1]
+		for dir in [-1.,1.]:
+			for gap in [410.,325.,490.,240.,620.]:
+				var m:float=stop-dir*gap
+				if m<8 or m>length-8:continue
+				var p:Vector2=roads.sample(id,m/length)
+				var f:Vector2=(roads.sample(id,(m+dir*4.)/length)-p).normalized()
+				if board(land,p-f.orthogonal()*(roads.WIDTHS[id]+5.),f,"%s  ↑\n%.1f km"%[spec[1],gap/1000.]):break
+	for hub in [HUB,Vector2(-1575,50)]:
+		for dir in [-1.,1.]:
+			var dist:=825. if hub==HUB else 355.
+			var exit_name:="Crossvale" if hub==HUB else "Orchard Lane"
+			board(land,hub+Vector2(-dist,17.)*dir,Vector2.RIGHT*dir,exit_name+"  ↗\nH4   THROUGH  ↑")
+	for span in land.crossings.spans:
+		var id:int=span[0]
+		var length:float=roads.lengths[id][-1]
+		for dir in [-1.,1.]:
+			var m:float=span[1]-72. if dir>0 else span[2]+72.
+			if m<5. or m>length-5.:continue
+			var p:Vector2=roads.sample(id,m/length)
+			var f:Vector2=(roads.sample(id,(m+dir*4.)/length)-p).normalized()
+			board(land,p-f.orthogonal()*(roads.WIDTHS[id]+3.5),f,"BRIDGE",true)
 
 func flush(land):
 	for group in groups.values():
@@ -174,13 +242,13 @@ func flush(land):
 		land.batch(land,mesh,group[1],group[2],520.)
 	groups.clear()
 
-func update(p: Vector2):
+func update(p: Vector2,get_darkness:=1.,rainfall:=0.):
 	var n := 0
 	for pos in heads:
 		var d := p.distance_squared_to(Vector2(pos.x,pos.z))
 		if d>=48.*48.: continue
 		pool[n].position=pos
-		pool[n].light_energy=5.5*(1.-smoothstep(28.*28.,48.*48.,d))
+		pool[n].light_energy=(.8+5.5*maxf(get_darkness,.6*rainfall))*(1.-smoothstep(28.*28.,48.*48.,d))
 		pool[n].visible=true
 		n+=1
 		if n==pool.size(): break

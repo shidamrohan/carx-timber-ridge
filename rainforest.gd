@@ -1,6 +1,7 @@
 extends RefCounted
 
 const Materials = preload("res://materials.gd")
+var cereal: Mesh
 var meadow: Mesh
 var scrub: Mesh
 var branches: Mesh
@@ -28,6 +29,7 @@ func _init():
 	bark.uv1_scale=Vector3(1,5,1)
 	bark.albedo_color=Color("b1a58e")
 	meadow=tuft(18,.57,.61)
+	cereal=tuft(13,.49,.78,true)
 	scrub=tuft(42,.72,.36)
 	stone=outcrop()
 	branches=limbs()
@@ -62,10 +64,10 @@ func cluster(id: int,width: float,height: float,n: int) -> Mesh:
 
 func canopy() -> Mesh:
 	begin()
-	for i in 10:
+	for i in 13:
 		var angle := i*2.4
 		var dir := Vector3(cos(angle),0,sin(angle))
-		var offset := dir*(2.32+.78*sin(i*4.3) if i<7 else .65)
+		var offset := dir*(2.32+.78*sin(i*4.3) if i<7 else 1.4+.64*cos(i*3.))
 		var base := offset+Vector3.UP*(5.9+i*.47+.82*cos(i*7.))
 		var top := base+Vector3.UP*(5.6+1.12*sin(i*2.8))+dir*1.1
 		strip(0,base,top,dir.cross(Vector3.UP)*(3.25+.62*cos(i*2.)))
@@ -87,9 +89,10 @@ func fronds() -> Mesh:
 
 
 
-func tuft(count: int,radius: float,height: float) -> Mesh:
+func tuft(count: int,radius: float,height: float,crop:=false) -> Mesh:
 	var mat := ShaderMaterial.new()
 	mat.shader=preload("res://meadow.gdshader")
+	mat.set_shader_parameter("cereal",crop)
 	var rng := RandomNumberGenerator.new()
 	rng.seed=count*300
 	st.begin(Mesh.PRIMITIVE_TRIANGLES)
@@ -99,7 +102,7 @@ func tuft(count: int,radius: float,height: float) -> Mesh:
 		var dir := Vector3(cos(theta),0,sin(theta))
 		var r := sqrt(rng.randf())
 		var root := dir*r*radius-Vector3.UP*.068
-		var width := dir.cross(Vector3.UP)*rng.randf_range(.009,.023)
+		var width := dir.cross(Vector3.UP)*rng.randf_range(.009,.023)*(2.4 if crop else 1.)
 		var h := height*rng.randf_range(.55,1.35)*(1.-.39*r)
 		var tip := root+Vector3.UP*h+dir*r*h*.84
 		var value := rng.randf()
@@ -130,6 +133,18 @@ func outcrop(sides:=10) -> Mesh:
 		v.x+=v.y*.27
 		verts[i]=v
 	arrays[Mesh.ARRAY_VERTEX]=verts
+	var normals:=PackedVector3Array()
+	normals.resize(verts.size())
+	var ids:PackedInt32Array=arrays[Mesh.ARRAY_INDEX]
+	for j in range(0,ids.size(),3):
+		var a:=ids[j]
+		var b:=ids[j+1]
+		var c:=ids[j+2]
+		var n:=(verts[c]-verts[a]).cross(verts[b]-verts[a])
+		for index in [a,b,c]:normals[index]+=n
+	for j in normals.size():
+		normals[j]=normals[j].normalized() if normals[j].length_squared()>.000001 else verts[j].normalized()
+	arrays[Mesh.ARRAY_NORMAL]=normals
 	var result := ArrayMesh.new()
 	result.add_surface_from_arrays(Mesh.PRIMITIVE_TRIANGLES,arrays)
 	result.surface_set_material(0,mat)
@@ -198,7 +213,7 @@ func details(land,tile,k: Vector2i):
 	var stones := []
 	var cliffs := []
 	if origin.y<1250 and origin.y+land.TILE>420:
-		for i in 320:
+		for i in 520:
 			var x := origin.x+rng.randf()*400.
 			var signum := -1. if i%2 else 1.
 			var width := 1.+.13*sin(x*.016)+.07*cos(x*.049)
@@ -214,6 +229,11 @@ func details(land,tile,k: Vector2i):
 			if clump>-.15 and i%3!=1:
 				var size := rng.randf_range(.55,1.38)
 				rushes.append(Transform3D(b.scaled_local(Vector3(size,size*1.14,size)),pos))
+			if i%9==0:
+					for j in 5:
+						var q:=p+Vector2.from_angle(j*2.4)*(.32+j*.23)
+						var pebble:=Vector3(.29,.14,.21)*rng.randf_range(.48,1.29)
+						stones.append(Transform3D(b.scaled_local(pebble),land.point(q)))
 			elif clump<.2:
 				var size := rng.randf_range(.14,.75)
 				stones.append(Transform3D(b.scaled_local(Vector3(1.14,.71,.86)*size),pos))

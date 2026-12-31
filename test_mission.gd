@@ -51,9 +51,12 @@ func run():
 		await snap(str(offset))
 	game.p=Vector2(land.axis(land.target).x+28.,-68.)
 	game.step(.016,0.,0.,false,true)
-	assert(game.result=="PUMP REACHED")
+	assert(game.result=="PUMP REACHED" and not game.drive.ignition)
 	await snap("finish")
 	game.restart()
-	assert(land.base==0 and game.top_speed==0. and not game.started)
+	assert(game.drive.ignition and land.base==0 and game.top_speed==0. and not game.started)
 	print("Mission checks passed")
+	game.queue_free()
+	# Give the audio thread time to release stopped playbacks before engine exit.
+	await create_timer(.25).timeout
 	quit()

@@ -60,6 +60,8 @@ func _init():
 		lines.append(line)
 		lengths.append(distances)
 
+	if not cached:preload("res://junctions.gd").fillets(self)
+
 # Distance field in 2 m texels, shared by the shader, traction and vegetation.
 # R trail coverage, G pavement coverage, B lateral position, A class + lane dash.
 func stamp(a: Vector2,b: Vector2,id: int,start: float):

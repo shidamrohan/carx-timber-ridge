@@ -1,5 +1,5 @@
 shader_type spatial;
-render_mode unshaded, cull_disabled;
+render_mode cull_disabled, shadows_disabled;
 uniform sampler2D heights : filter_nearest, repeat_disable;
 varying vec3 tint;
 void vertex(){
@@ -12,9 +12,10 @@ void vertex(){
 	VERTEX.y=y-mix(580.,5.,smoothstep(970.,1430.,d));
 	vec3 grass=mix(vec3(.25,.32,.17),vec3(.54,.435,.31),smoothstep(1300.,3350.,VERTEX.x));
 	tint=mix(grass,vec3(.38,.37,.33),max(1.-smoothstep(.58,.88,n.y),smoothstep(180.,300.,y)));
-	tint*=.72+.32*dot(n,normalize(vec3(.85,.42,.28)));
+	NORMAL=n;
 }
 void fragment(){
 	ALBEDO=tint;
-	ALPHA=1.-smoothstep(1890.,4000.,length(VERTEX));
+	ROUGHNESS=1.;
+	ALPHA=1.-smoothstep(2600.,5650.,length(VERTEX));
 }

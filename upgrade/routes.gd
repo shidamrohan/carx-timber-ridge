@@ -77,11 +77,11 @@ func _init():
 		if not circle:
 			for hub in [Vector2(-2300,-500),Vector2(3700,-700)]:
 				line=bypass(line,hub)
-				if id in [20,first_backroad+29] and line[-1].distance_to(hub)<46.:
+				if id in [20,first_backroad+29] and line[-1].distance_to(hub)<80.:
 					line.append(hub+(line[-1]-hub).normalized()*25.)
 		distances=PackedFloat32Array([0.])
 		for j in range(1,line.size()):
-			if not cached: stamp(line[j-1],line[j],id,distances[-1])
+			if not cached and id not in [17,18]: stamp(line[j-1],line[j],id,distances[-1])
 			distances.append(distances[-1]+line[j-1].distance_to(line[j]))
 		lines.append(line)
 		lengths.append(distances)
@@ -95,13 +95,29 @@ func _init():
 			if point.distance_squared_to(q)<best:
 				end=q
 				best=point.distance_squared_to(q)
-		var steps := maxi(1,ceili(point.distance_to(end)/5.))
-		for i in steps:
-			var v := point.lerp(end,float(i+1)/steps)
-			var prev: Vector2=lines[ramp][-1]
-			if not cached: stamp(prev,v,ramp,lengths[ramp][-1])
-			lengths[ramp].append(lengths[ramp][-1]+v.distance_to(prev))
-			lines[ramp].append(v)
+		# Let the ramp turn progressively into the receiving lane. Do not
+		# stamp the original straight stub into the road texture.
+		var path:PackedVector2Array=lines[ramp]
+		var target:PackedVector2Array=lines[pair[1]]
+		var idx:=target.find(end)
+		var cut:=path.size()-1
+		while cut>1 and path[cut].distance_to(point)<112.:cut-=1
+		path.resize(cut+1)
+		var first:=path[cut]
+		var approach:=(first-path[cut-1]).normalized()
+		var depart:=(target[idx+1]-target[idx-1]).normalized()
+		var direction:=1 if approach.dot(depart)>0. else -1
+		idx=clampi(idx+direction*16,1,target.size()-2)
+		end=target[idx]
+		depart=(target[idx+1]-target[idx-1]).normalized()*direction
+		var handle:=first.distance_to(end)*.36
+		for j in range(1,41):
+			path.append(first.bezier_interpolate(first+approach*handle,end-depart*handle,end,j/40.))
+		var distances:=PackedFloat32Array([0.])
+		for j in range(1,path.size()):
+			if not cached:stamp(path[j-1],path[j],ramp,distances[-1])
+			distances.append(distances[-1]+path[j-1].distance_to(path[j]))
+		lengths[ramp]=distances
 	# Clear the paved spokes inside the two roundabout islands.
 	for hub in [Vector2(-2300,-500),Vector2(3700,-700)]:
 		for x in range(-10,11):
@@ -110,6 +126,8 @@ func _init():
 				if q.length()<20:
 					var pixel := Vector2i((hub+ORIGIN+q)*.5)
 					mask.set_pixelv(pixel,Color(0,maxf(0,(q.length()-14.5)/17.),.5,0))
+
+	if not cached:preload("res://junctions.gd").fillets(self)
 
 # Distance field in 2 m texels, shared by the shader, traction and vegetation.
 # R trail coverage, G pavement coverage, B lateral position, A class + lane dash.
@@ -145,7 +163,7 @@ func stamp(a: Vector2,b: Vector2,id: int,start: float):
 			mask.set_pixel(x,y,c)
 
 # Circular fillets at the original pass control points. Keep tangent joins
-# and 40–46 m centre radii through the switchbacks.
+# and 40–52 m centre radii through the switchbacks.
 func round_hairpins(pts: PackedVector2Array) -> PackedVector2Array:
 	var result := PackedVector2Array([pts[0]])
 	for i in range(1,pts.size()-1):
@@ -154,7 +172,7 @@ func round_hairpins(pts: PackedVector2Array) -> PackedVector2Array:
 		var turn := a.angle_to(b)
 		if absf(turn)<.001: continue
 		var ratio := tan(absf(turn)*.5)
-		var radius := minf(46.,.49*minf(a.length(),b.length())/ratio)
+		var radius := minf(52.,.49*minf(a.length(),b.length())/ratio)
 		var start := pts[i]-a.normalized()*radius*ratio
 		straight(result,start)
 		var center := start+a.normalized().rotated(signf(turn)*PI*.5)*radius
@@ -174,15 +192,30 @@ func bypass(line: PackedVector2Array,hub: Vector2) -> PackedVector2Array:
 	var result := PackedVector2Array()
 	var inside := false
 	for v in line:
-		if v.distance_to(hub)<33:
+		if v.distance_to(hub)<52.:
 			inside=true
 			continue
 		if inside and result.size()>0:
 			var start := (result[-1]-hub).angle()
 			var sweep := angle_difference(start,(v-hub).angle())
-			var steps := ceili(absf(sweep)*6)+1
-			for i in range(steps+1):
-				result.append(hub+Vector2.from_angle(start+sweep*i/steps)*25)
+			# Use tangent cubic entries and exits around the existing 25 m island.
+			var bend:=signf(sweep)*minf(.89,absf(sweep)*.47)
+			var first:=result[-1]
+			var entry:=hub+Vector2.from_angle(start+bend)*25.
+			var exit:=hub+Vector2.from_angle(start+sweep-bend)*25.
+			var entry_tangent:=(entry-hub).normalized().rotated(signf(sweep)*PI*.5)
+			var exit_tangent:=(exit-hub).normalized().rotated(signf(sweep)*PI*.5)
+			var u:=(first-result[-2]).normalized()
+			var head:=first+u*first.distance_to(entry)*.44
+			for j in range(1,13):
+				result.append(first.bezier_interpolate(head,entry-entry_tangent*12.,entry,j/12.))
+			var arc:=sweep-2.*bend
+			var steps:=maxi(1,ceili(absf(arc)*7.))
+			for j in range(1,steps+1):
+				result.append(hub+Vector2.from_angle(start+bend+arc*j/steps)*25.)
+			var tail:=v+(hub-v).normalized()*v.distance_to(exit)*.44
+			for j in range(1,12):
+				result.append(exit.bezier_interpolate(exit+exit_tangent*12.,tail,v,j/12.))
 		inside=false
 		result.append(v)
 	return result
