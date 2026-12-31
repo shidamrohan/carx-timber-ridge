@@ -71,19 +71,9 @@ func setup(world):
 	for i in MARKS.size():
 		landmark(i)
 	roadworks()
-	var stone := SphereMesh.new()
-	stone.radial_segments=9
-	stone.rings=5
-	stone.radius=1
-	stone.height=2
-	var face := StandardMaterial3D.new()
-	face.albedo_texture=preload("res://materials.gd").texture("brown_mud_03_diff_1k.jpg")
-	face.albedo_color=Color("dc9273")
-	face.uv1_triplanar=true
-	face.uv1_world_triplanar=true
-	face.uv1_scale=Vector3.ONE*.15
-	stone.material=face
-	land.batch(self,stone,Color.WHITE,crags,1200.)
+	# Separate tunnel sections so the nearest section does not force high detail on the entire pass.
+	for start in range(0,crags.size(),24):
+		land.forest.cliff_mesh.place(land,self,crags.slice(start,start+24),Vector2i.ZERO,land.forest.cliff_mesh.TUNNEL)
 	flush()
 
 func town(i: int):
@@ -201,16 +191,9 @@ func roadworks():
 				var mound := sin(clampf((p.x-1900.)/360.,0.,1.)*PI)
 				for signum in [-1.,1.]:
 					var radius := 11.+mound*7.+2.*sin(m)
-					var rock: Vector3 = base+basis.x*signum*(radius+6.)+Vector3.UP*(3.+3.*sin(.2*m))
+					var rock: Vector3 = base+basis.x*signum*(radius+w+1.35)+Vector3.UP*(3.+3.*sin(.2*m))
 					crags.append(Transform3D(basis.scaled_local(Vector3(radius,radius+3.,11.)),rock))
 				crags.append(Transform3D(basis.scaled_local(Vector3(13.+mound*14.,8.+13.*mound,12.)),base+Vector3.UP*(16.5+13.*mound)))
-				for j in 5:
-					var span := (18.+mound*14.)-j*2.4
-					var lift := 2.+mound*3.
-					var shade := Color("91523c").lightened(.045*(j%3))
-					box(base+Vector3.UP*(8.+(j+.5)*lift),Vector3(span*.75,lift+.35,7.1),shade,basis)
-					for signum in [-1.,1.]:
-						box(base+basis.x*signum*(10.7+j*2.8)+Vector3.UP*1.5,Vector3(5.5,14.-j*1.7+mound*5.,7.2),shade,basis)
 				if first_portal:
 					first_portal=false
 					var sign := Label3D.new()
@@ -286,4 +269,4 @@ func decorate(tile: Node3D,k: Vector2i):
 	land.batch(tile,land.cone(.76),Color("583b2a"),logs,390.)
 	land.batch(tile,land.forest.grass,Color.WHITE,reeds,380.)
 	land.batch(tile,land.forest.scrub,Color.WHITE,dry,355.)
-	land.batch(tile,land.forest.stone,Color.WHITE,walls,980.)
+	land.forest.cliff_mesh.place(land,tile,walls,k,land.forest.cliff_mesh.CANYON)

@@ -5,6 +5,7 @@ var meadow: Mesh
 var scrub: Mesh
 var branches: Mesh
 var stone: Mesh
+var cliff_mesh := preload("res://cliff_mesh.gd").new()
 var pine: Mesh
 var flowers: Mesh
 var reeds: Mesh
@@ -110,13 +111,13 @@ func tuft(count: int,radius: float,height: float) -> Mesh:
 			st.add_vertex(points[j])
 	return st.commit()
 
-func outcrop() -> Mesh:
+func outcrop(sides:=10) -> Mesh:
 	var mat := ShaderMaterial.new()
 	mat.shader=preload("res://outcrop.gdshader")
 	mat.set_shader_parameter("rock_tex",Materials.texture("brown_mud_03_diff_1k.jpg"))
 	var sphere := SphereMesh.new()
-	sphere.radial_segments=10
-	sphere.rings=5
+	sphere.radial_segments=sides
+	sphere.rings=sides>>1
 	sphere.radius=1.
 	sphere.height=2.
 	var arrays := sphere.get_mesh_arrays()
@@ -134,9 +135,9 @@ func outcrop() -> Mesh:
 	result.surface_set_material(0,mat)
 	return result
 
-func limbs() -> Mesh:
+func limbs(sides:=5) -> Mesh:
 	var mesh := CylinderMesh.new()
-	mesh.radial_segments=5
+	mesh.radial_segments=sides
 	mesh.top_radius=.048
 	mesh.bottom_radius=.215
 	mesh.height=1.
@@ -224,8 +225,8 @@ func details(land,tile,k: Vector2i):
 			var slope := Vector2(land.ground(p+Vector2(6,0))-land.ground(p-Vector2(6,0)),land.ground(p+Vector2(0,6))-land.ground(p-Vector2(0,6)))/12.
 			if slope.length()<.46: continue
 			var blocked := false
-			for i in 9:
-				var q := p+Vector2.from_angle(i*TAU/8.)*(0. if i==8 else 11.)
+			for i in 13:
+				var q := p+Vector2.from_angle(i*TAU/12.)*(0. if i==12 else 14.)
 				var road: Color=land.roads.at(q)
 				if maxf(road.g,road.r)>.01:
 					blocked=true
@@ -241,4 +242,4 @@ func details(land,tile,k: Vector2i):
 			cliffs.append(Transform3D(b.scaled_local(Vector3(6.,rng.randf_range(5.,10.),11.)*size),pos-Vector3.UP*3.3))
 	land.batch(tile,reeds,Color.WHITE,rushes,210.)
 	land.batch(tile,stone,Color.WHITE,stones,290.)
-	land.batch(tile,stone,Color.WHITE,cliffs,1200.)
+	cliff_mesh.place(land,tile,cliffs,k)

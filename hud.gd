@@ -145,11 +145,14 @@ func speedometer(game,c: Vector2,speed: float):
 	draw_line(c+tip*72,c+tip*103,LIME,4,true)
 	label(c+Vector2(0,23),str(roundi(speed)),58,Color.WHITE,true)
 	label(c+Vector2(0,47),"KM/H",14,WHITE,true)
-	var direction := "REV" if game.velocity.dot(Vector2.from_angle(game.heading))<-.2 else "DRIVE"
-	label(c-Vector2(0,32),direction,12,LIME,true)
+	var mode := "D" if game.drive.automatic else "M"
+	var gear := "R" if game.drive.gear==0 else mode+str(game.drive.gear)
+	label(c-Vector2(0,32),gear+"   "+str(roundi(game.drive.rpm/50.)*50)+" RPM",12,LIME,true)
+	label(c+Vector2(0,92),surface_label(game),14,Color.WHITE,true)
+
+func surface_label(game)->String:
 	var roads=game.land.roads
-	var current: int=roads.kind(game.p)
-	label(c+Vector2(0,92),roads.LABELS[current].to_upper(),14,Color.WHITE,true)
+	return roads.LABELS[roads.kind(game.p)].to_upper()
 
 func _draw():
 	var game=get_parent()
@@ -164,7 +167,8 @@ func _draw():
 	elif game.p.abs().x>5900 or game.p.abs().y>5300:
 		label(Vector2(size.x*.5,54),"MAP EDGE    /    TURN BACK",20,LIME,true)
 	if help:
-		label(Vector2(size.x*.5,122),"F9   Highway fuel stops      B   Motion blur   "+("ON" if game.blur.enabled else "OFF"),17)
-		label(Vector2(size.x*.5,96),"WASD   Drive      SPACE   Handbrake      C   Camera      R   Recover      M   Map      Esc   Quit",17)
+		label(Vector2(size.x*.5,148),"Hold arrows     Left / Right   Side views      Up   Bonnet      Down   Look back",17)
+		label(Vector2(size.x*.5,122),"G   Auto / Manual      Q / E   Shift down / up      F9   Highway fuel stops",17)
+		label(Vector2(size.x*.5,96),"WASD   Drive      SPACE   Handbrake      C   Camera      R   Recover      M   Map      Esc   Menu",17)
 	else:
 		label(size-Vector2(135,20),"H   /   CONTROLS",13,WHITE,true)

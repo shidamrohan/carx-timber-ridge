@@ -2,6 +2,8 @@ shader_type spatial;
 render_mode cull_disabled,depth_draw_opaque;
 uniform sampler2D foliage : source_color, filter_linear_mipmap, repeat_disable;
 uniform vec4 vehicle;
+uniform float fall_tint;
+uniform float snow_cover;
 varying float shade;
 varying float arid;
 varying vec3 leaf_normal;
@@ -37,6 +39,8 @@ void fragment(){
 	leaf.rgb*=mix(vec3(.74,.90,.83),vec3(1.,.91,.66),autumn);
 	leaf.rgb=mix(leaf.rgb,vec3(1.23,1.04,.66)*luma,arid);
 	NORMAL=normalize((VIEW_MATRIX*vec4(leaf_normal,0.)).xyz);
+	leaf.rgb=mix(leaf.rgb,luma*vec3(2.5,.88,.24),fall_tint*(.6+.4*autumn));
+	leaf.rgb=mix(leaf.rgb,vec3(.78,.85,.91),snow_cover*smoothstep(.65,1.,shade));
 	ALBEDO=leaf.rgb*shade*vec3(.91,1.04,.97);
 	ROUGHNESS=.91;
 	SPECULAR=.1;

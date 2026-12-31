@@ -18,6 +18,7 @@ const LIT = Color("fff0ca")
 const CONCRETE = Color("93948c")
 var origin: Vector3
 var frame: Basis
+var dispenser := preload("res://fuel_dispenser.gd").new()
 
 
 func install(world):
@@ -136,33 +137,42 @@ func canopy(compact: bool):
 		label(Vector3(0,5.78,side*(depth*.5+.025)),"A P E X    /    F U E L",.66,WHITE,yaw)
 		label(Vector3(side*(width*.5+.025),5.78,0),"A P E X",.59,GOLD,side*PI*.5)
 		box(Vector3(0,5.19,side*depth*.34),Vector3(width-.65,.052,.13),LIT)
+	var pumps := []
+	var guards := []
+	var bands := []
 	var number := 0
 	for slot in ([-5.,5.] if compact else [-8.,0.,8.]):
 		number+=1
 		var x: float=slot
 		box(Vector3(x,.04,0),Vector3(1.92,.28,5.6),CONCRETE)
-		box(Vector3(x,.18,0),Vector3(1.95,.065,5.63),GOLD)
+		box(Vector3(x,.155,0),Vector3(1.95,.078,5.63),GOLD)
+		box(Vector3(x,.197,0),Vector3(1.78,.026,5.45),CONCRETE)
 		box(Vector3(x,2.7,0),Vector3(.86,5.4,.75),WHITE)
 		box(Vector3(x,3.75,0),Vector3(.91,.86,.82),RED)
 		solid(x,0,1.7,5.4)
 		for side in [-1.,1.]:
 			var z: float=side*1.34
-			box(Vector3(x,1.12,z),Vector3(1.35,1.86,.68),WHITE)
-			box(Vector3(x,.65,z),Vector3(1.4,.91,.71),RED)
-			box(Vector3(x,2.12,z),Vector3(1.46,.17,.84),NAVY)
+			pumps.append(Transform3D(frame*Basis(Vector3.UP,PI*.5),origin+frame*Vector3(x,0,z)))
 			var yaw: float=0. if side>0 else PI
-			box(Vector3(x,1.59,z+side*.35),Vector3(1.18,.72,.06),CHARCOAL)
-			label(Vector3(x,1.69,z+side*.39),"00.00",.22,Color("a2f9d5"),yaw)
 			label(Vector3(x,3.76,side*.431),"%02d"%number,.48,WHITE,yaw)
 			for k in [-1.,1.]:
-				box(Vector3(x+k*.77,.64,side*2.39),Vector3(.14,1.24,.14),GOLD)
-				box(Vector3(x+k*.77,1.,side*2.39),Vector3(.146,.14,.146),NAVY)
-				box(Vector3(x+k*.75,1.22,z),Vector3(.08,1.29,.09),CHARCOAL)
-				box(Vector3(x+k*.84,1.02,z),Vector3(.075,.92,.08),CHARCOAL)
-				box(Vector3(x+k*.798,.58,z),Vector3(.16,.08,.08),CHARCOAL)
-				box(Vector3(x+k*.8,1.58,z),Vector3(.14,.33,.15),Color("279777"),Basis(Vector3.FORWARD,k*.29))
+				var foot := origin+frame*Vector3(x+k*.77,.21,side*2.51)
+				guards.append(Transform3D(frame.scaled_local(Vector3(.085,1.05,.085)),foot+Vector3.UP*.525))
+				bands.append(Transform3D(frame.scaled_local(Vector3(.115,.065,.115)),foot+Vector3.UP*.032))
+				for h in [.72,.91]:
+					bands.append(Transform3D(frame.scaled_local(Vector3(.087,.083,.087)),foot+Vector3.UP*h))
 			box(Vector3(x,5.17,z),Vector3(3.2,.063,.34),LIT)
 			for k in [-1.,1.]: box(Vector3(x+k*1.35,.07,z),Vector3(.105,.035,3.1),WHITE)
+	var post := CylinderMesh.new()
+	post.height=1.
+	post.top_radius=1.
+	post.bottom_radius=1.
+	post.radial_segments=12
+	post.rings=0
+	land.batch(land,post,GOLD,guards,210.)
+	land.batch(land,post,NAVY,bands,75.)
+	land.batch(land,dispenser.shell,WHITE,pumps,500.)
+	land.batch(land,dispenser.trim,WHITE,pumps,65.)
 	for x in [-4.,4.]:
 		var light := SpotLight3D.new()
 		light.transform=Transform3D(Basis(Vector3.RIGHT,-PI*.5),origin+frame*Vector3(x,5.,0))
@@ -175,20 +185,22 @@ func canopy(compact: bool):
 		light.distance_fade_length=34.
 		land.add_child(light)
 
-func storefront():
-	box(Vector3(0,2.,-15),Vector3(24,5.1,7.),Color("c2b8a5"))
+func storefront(walkable:=false):
+	if not walkable:
+		box(Vector3(0,2.,-15),Vector3(24,5.1,7.),Color("c2b8a5"))
 	solid(0,-15,24.,7.)
 	box(Vector3(0,4.34,-15),Vector3(24.5,1.1,7.8),NAVY)
 	box(Vector3(0,4.92,-15),Vector3(24.65,.14,7.95),RED)
 	label(Vector3(0,4.37,-11.055),"M A R K E T    +    C O F F E E",.56)
 	for i in range(-5,6):
+		if walkable and i==0:continue
 		box(Vector3(i*2.,1.9,-11.45),Vector3(1.91,3.18,.15),GLASS)
 		box(Vector3(i*2.,2.75,-11.35),Vector3(1.95,.075,.07),NAVY)
 		box(Vector3(i*2.,3.65,-11.19),Vector3(1.77,.067,.15),LIT)
 	box(Vector3(0,.12,-10.92),Vector3(24.3,.28,1.34),CONCRETE)
 	for i in [-1.,1.]:
 		box(Vector3(i*.96,1.8,-11.32),Vector3(.1,3.1,.14),WHITE)
-		box(Vector3(i*.13,1.54,-11.21),Vector3(.055,.69,.08),WHITE)
+		if not walkable:box(Vector3(i*.13,1.54,-11.21),Vector3(.055,.69,.08),WHITE)
 		box(Vector3(i*6.,1.12,-11.34),Vector3(9.8,.15,.06),RED)
 		box(Vector3(i*6.,1.26,-11.34),Vector3(9.8,.055,.06),GOLD)
 		box(Vector3(i*11.55,1.9,-11.43),Vector3(.58,4.,.42),RED)

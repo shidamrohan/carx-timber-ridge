@@ -1,0 +1,329 @@
+[
+  {
+    "level": 0,
+    "shell_width": 1.774,
+    "counts": {
+      "triangles": 134712
+    },
+    "dimensions_including_mirrors_xyz": [
+      2.06131,
+      1.415,
+      4.363
+    ],
+    "pivots": {
+      "Bonnet": [
+        0,
+        0.898,
+        -0.85
+      ],
+      "Boot": [
+        0,
+        0.952,
+        1.554
+      ],
+      "Caliper_FL": [
+        -0.755,
+        0.317,
+        -1.255
+      ],
+      "Caliper_FR": [
+        0.755,
+        0.317,
+        -1.255
+      ],
+      "Caliper_RL": [
+        -0.7525,
+        0.317,
+        1.255
+      ],
+      "Caliper_RR": [
+        0.7525,
+        0.317,
+        1.255
+      ],
+      "Door_FL": [
+        -0.795,
+        0.668,
+        -0.808
+      ],
+      "Door_FR": [
+        0.795,
+        0.668,
+        -0.808
+      ],
+      "Door_RL": [
+        -0.795,
+        0.668,
+        0.134
+      ],
+      "Door_RR": [
+        0.795,
+        0.668,
+        0.134
+      ],
+      "Shell": [
+        0,
+        0,
+        0
+      ],
+      "Steering": [
+        0.36,
+        0.945,
+        -0.226
+      ],
+      "Wheel_FL": [
+        -0.755,
+        0.317,
+        -1.255
+      ],
+      "Wheel_FR": [
+        0.755,
+        0.317,
+        -1.255
+      ],
+      "Wheel_RL": [
+        -0.7525,
+        0.317,
+        1.255
+      ],
+      "Wheel_RR": [
+        0.7525,
+        0.317,
+        1.255
+      ]
+    },
+    "materials": [
+      "Rally red pearl",
+      "Satin ABS",
+      "Intake black",
+      "Amber",
+      "Ruby reflector",
+      "Charcoal fabric",
+      "Solar glass",
+      "Polished chrome",
+      "Disc steel",
+      "Cast alloy",
+      "Enamel white",
+      "Tread rubber",
+      "Clear optics"
+    ]
+  },
+  {
+    "level": 1,
+    "shell_width": 1.774,
+    "counts": {
+      "triangles": 53812
+    },
+    "dimensions_including_mirrors_xyz": [
+      2.06131,
+      1.4122,
+      4.363
+    ],
+    "pivots": {
+      "Bonnet": [
+        0,
+        0.898,
+        -0.85
+      ],
+      "Boot": [
+        0,
+        0.952,
+        1.554
+      ],
+      "Caliper_FL": [
+        -0.755,
+        0.317,
+        -1.255
+      ],
+      "Caliper_FR": [
+        0.755,
+        0.317,
+        -1.255
+      ],
+      "Caliper_RL": [
+        -0.7525,
+        0.317,
+        1.255
+      ],
+      "Caliper_RR": [
+        0.7525,
+        0.317,
+        1.255
+      ],
+      "Door_FL": [
+        -0.795,
+        0.668,
+        -0.808
+      ],
+      "Door_FR": [
+        0.795,
+        0.668,
+        -0.808
+      ],
+      "Door_RL": [
+        -0.795,
+        0.668,
+        0.134
+      ],
+      "Door_RR": [
+        0.795,
+        0.668,
+        0.134
+      ],
+      "Shell": [
+        0,
+        0,
+        0
+      ],
+      "Steering": [
+        0.36,
+        0.945,
+        -0.226
+      ],
+      "Wheel_FL": [
+        -0.755,
+        0.317,
+        -1.255
+      ],
+      "Wheel_FR": [
+        0.755,
+        0.317,
+        -1.255
+      ],
+      "Wheel_RL": [
+        -0.7525,
+        0.317,
+        1.255
+      ],
+      "Wheel_RR": [
+        0.7525,
+        0.317,
+        1.255
+      ]
+    },
+    "materials": [
+      "Rally red pearl",
+      "Satin ABS",
+      "Intake black",
+      "Amber",
+      "Ruby reflector",
+      "Charcoal fabric",
+      "Solar glass",
+      "Polished chrome",
+      "Disc steel",
+      "Cast alloy",
+      "Enamel white",
+      "Tread rubber",
+      "Clear optics"
+    ]
+  },
+  {
+    "level": 2,
+    "shell_width": 1.774,
+    "counts": {
+      "triangles": 30608
+    },
+    "dimensions_including_mirrors_xyz": [
+      2.06131,
+      1.4122,
+      4.363
+    ],
+    "pivots": {
+      "Bonnet": [
+        0,
+        0.898,
+        -0.85
+      ],
+      "Boot": [
+        0,
+        0.952,
+        1.554
+      ],
+      "Caliper_FL": [
+        -0.755,
+        0.317,
+        -1.255
+      ],
+      "Caliper_FR": [
+        0.755,
+        0.317,
+        -1.255
+      ],
+      "Caliper_RL": [
+        -0.7525,
+        0.317,
+        1.255
+      ],
+      "Caliper_RR": [
+        0.7525,
+        0.317,
+        1.255
+      ],
+      "Door_FL": [
+        -0.795,
+        0.668,
+        -0.808
+      ],
+      "Door_FR": [
+        0.795,
+        0.668,
+        -0.808
+      ],
+      "Door_RL": [
+        -0.795,
+        0.668,
+        0.134
+      ],
+      "Door_RR": [
+        0.795,
+        0.668,
+        0.134
+      ],
+      "Shell": [
+        0,
+        0,
+        0
+      ],
+      "Steering": [
+        0.36,
+        0.945,
+        -0.226
+      ],
+      "Wheel_FL": [
+        -0.755,
+        0.317,
+        -1.255
+      ],
+      "Wheel_FR": [
+        0.755,
+        0.317,
+        -1.255
+      ],
+      "Wheel_RL": [
+        -0.7525,
+        0.317,
+        1.255
+      ],
+      "Wheel_RR": [
+        0.7525,
+        0.317,
+        1.255
+      ]
+    },
+    "materials": [
+      "Rally red pearl",
+      "Satin ABS",
+      "Intake black",
+      "Amber",
+      "Ruby reflector",
+      "Charcoal fabric",
+      "Solar glass",
+      "Polished chrome",
+      "Cast alloy",
+      "Enamel white",
+      "Clear optics",
+      "Disc steel",
+      "Tread rubber"
+    ]
+  }
+]

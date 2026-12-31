@@ -1,7 +1,7 @@
 config_version=5
 [application]
 config/name="CARX - Timber Ridge"
-run/main_scene="res://valley.tscn"
+run/main_scene="res://modes.tscn"
 config/features=PackedStringArray("4.4", "GL Compatibility")
 [display]
 window/size/viewport_width=1280

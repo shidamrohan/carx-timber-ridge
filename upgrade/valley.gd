@@ -8,12 +8,9 @@ var p := Vector2.ZERO
 var velocity := Vector2.ZERO
 var heading := 0.0
 var close_view := false
-var boom := Vector3.ZERO
+var views := preload("res://drive_camera.gd").new()
 var spray := CPUParticles3D.new()
-# Free roam, trail, local asphalt, expressway.
-const POWER = [7.2,9.5,12.,15.]
-const GRIP = [5.,8.,12.,15.]
-const DRAG = [.012,.009,.0075,.0045]
+var drive := preload("res://evo_drive.gd").new()
 var map_open := false
 var on_deck := false
 const Flyover = preload("res://flyover.gd")
@@ -147,7 +144,9 @@ func teleport(spot: Vector2,forward: Vector2,kind: int,clear_gps:=true):
 	air=0
 	cooldown=0
 	Flyover.update(self,true)
+	drive.reset()
 	align_car(0,0)
+	truck.animate(0,0,false,daylight.headlights.visible)
 	camera_follow(1)
 	truck.reset_physics_interpolation()
 	cam.reset_physics_interpolation()
@@ -182,12 +181,14 @@ func _unhandled_key_input(event: InputEvent):
 			atlas.queue_redraw()
 			return
 		match event.keycode:
+			KEY_G: drive.automatic=not drive.automatic
+			KEY_Q,KEY_E:
+				if not drive.automatic: drive.change(1 if event.keycode==KEY_E else -1,velocity.length())
 			KEY_T:
 				rain=not rain
 				daylight.weather(rain)
 				land.mat.set_shader_parameter("rain",float(rain))
 			KEY_F1,KEY_F2,KEY_F3,KEY_F4,KEY_F5,KEY_F6: visit(event.keycode-KEY_F1)
-			KEY_B: blur.enabled=not blur.enabled
 			KEY_F9:
 				if land.stations.starts.is_empty(): return
 				var stop: Array=land.stations.starts[fuel_index]
@@ -197,7 +198,7 @@ func _unhandled_key_input(event: InputEvent):
 			KEY_H: hud.help=not hud.help
 			KEY_R: reset_car()
 			KEY_C: close_view=not close_view
-			KEY_ESCAPE: get_tree().quit()
+			KEY_ESCAPE: get_tree().change_scene_to_file("res://modes.tscn")
 
 func visit(i: int):
 	var ids := [12,13,14,15,3,6]
@@ -211,7 +212,9 @@ func visit(i: int):
 	gps.clear()
 	land.stream(p,true)
 	Flyover.update(self,true)
+	drive.reset()
 	align_car(0,0)
+	truck.animate(0,0,false,daylight.headlights.visible)
 	camera_follow(1)
 	atmosphere()
 	hud.queue_redraw()
@@ -244,8 +247,8 @@ func atmosphere():
 	for i in range(n,4):
 		lamps[i].visible=false
 
-func held(a: Key,b: Key):
-	return float(Input.is_physical_key_pressed(a) or Input.is_physical_key_pressed(b))
+func held(a: Key):
+	return float(Input.is_physical_key_pressed(a))
 
 # Keep generation to one tile per rendered frame even during physics catch-up.
 func _process(_dt):
@@ -260,27 +263,20 @@ func _physics_process(dt):
 	if map_open:
 		return
 	gps.update(p,dt)
-	var throttle: float=held(KEY_W,KEY_UP)-held(KEY_S,KEY_DOWN)
-	var steer: float=held(KEY_D,KEY_RIGHT)-held(KEY_A,KEY_LEFT)
+	var throttle: float=held(KEY_W)-held(KEY_S)
+	var steer: float=held(KEY_D)-held(KEY_A)
 	var brake := Input.is_physical_key_pressed(KEY_SPACE)
-	var speed := velocity.dot(Vector2.from_angle(heading))
 	var surface := 2 if on_deck or land.stations.reserved(p) else land.roads.kind(p)
-	var traction: float=(WET if rain else DRY)[material_at(p)]
+	var traction: float=(WET if rain else DRY)[0 if on_deck else material_at(p)]
 	atmosphere()
-	heading+=steer*sqrt(traction)*clampf(speed/6,-1,1)*dt*(1.7 if brake else 1.22)/(1+abs(speed)*.019)
 	var f := Vector2.from_angle(heading)
-	var lateral := f.orthogonal()
 	var slope := (road_point(p+f).y-road_point(p-f).y)*.5
-	var power := 24. if throttle*speed<0 else float(POWER[surface])
-	var drive := maxf(power*traction,(1.-smoothstep(3.,10.,absf(speed)))*9.2)
-	speed+=dt*(throttle*drive-9.8*slope-(.001 if surface==3 else DRAG[surface])*speed*abs(speed))
-	var crossing := land.wet(p)
-	spray.emitting=crossing and absf(speed)>2
-	if crossing:
-		speed*=exp(-dt*.82)
-	speed=move_toward(speed,0,dt*(13*traction if brake else (2.5 if throttle==0 else .65)))
-	speed=clampf(speed,-12,119)
-	velocity=f*speed+lateral*velocity.dot(lateral)*exp(-dt*(1.5 if brake else float(GRIP[surface])*traction))
+	var crossing := not on_deck and land.wet(p)
+	spray.emitting=crossing and velocity.length()>2.
+	velocity=drive.step(dt,velocity,heading,throttle,steer,brake,traction,surface<2,slope,crossing,air>.001)
+	heading+=drive.yaw*dt
+	f=Vector2.from_angle(heading)
+	var speed := velocity.dot(f)
 	p+=velocity*dt
 	Flyover.update(self,false)
 	if velocity.length_squared()>1.: hud.discovery.visit(self,hud.sectors,hud.CELL)
@@ -288,20 +284,23 @@ func _physics_process(dt):
 		var push := land.collision(p+f*offset)
 		if push!=Vector2.ZERO:
 			p+=push
-			velocity=velocity.bounce(push.normalized())*.19
+			velocity=drive.impact(velocity,push)
 	if p.abs().x>land.LIMIT.x or p.abs().y>land.LIMIT.y:
 		p=p.clamp(-land.LIMIT,land.LIMIT)
 		velocity=Vector2.ZERO
 	cooldown=maxf(0.,cooldown-dt)
-	if cooldown<=0 and absf(speed)>9:
+	if air<=0. and cooldown<=0 and absf(speed)>9:
 		for lip in land.jumps:
 			if p.distance_to(lip)<7:
 				vertical=minf(6.,absf(speed)*.23)
 				cooldown=1.5
 	vertical-=dt*12.
 	air=maxf(0,air+vertical*dt)
-	if air<=0: vertical=0.
-	align_car(speed*dt,steer)
+	if air<=0:
+		if vertical< -1.: drive.landing(-vertical)
+		vertical=0.
+	align_car(drive.travel,drive.steer)
+	truck.animate(velocity.dot(f),drive.steer,drive.braking,daylight.headlights.visible,drive.rpm)
 	camera_follow(1-exp(-7*dt))
 	hud.queue_redraw()
 
@@ -314,25 +313,18 @@ func align_car(distance: float,steer: float):
 	land.forest.flowers.surface_get_material(0).set_shader_parameter("vehicle",car)
 	land.forest.leaves.set_shader_parameter("vehicle",car)
 	var side := -f.orthogonal()
-	var ahead := (road_point(p+f*1.39)-road_point(p-f*1.39)).normalized()
+	var ahead := (road_point(p+f*truck.AXLE)-road_point(p-f*truck.AXLE)).normalized()
 	var right := road_point(p+side)-road_point(p-side)
 	var up := right.cross(ahead).normalized()
 	truck.transform=Transform3D(Basis.looking_at(ahead,up),road_point(p)+Vector3.UP*air)
-	truck.spin-=distance/.51
+	truck.position.y+=drive.tilt.y
+	truck.basis=truck.basis*Basis(Vector3.RIGHT,drive.tilt.x)*Basis(Vector3.BACK,drive.tilt.z)
+	truck.spin-=distance/truck.RADIUS
 	for wheel in truck.wheels:
 		var wp: Vector3=wheel.global_position
-		wheel.position.y+=clampf(road_point(Vector2(wp.x,wp.z)).y+.51-wp.y,-.1,.1)
-		wheel.position.y=clampf(wheel.position.y,.34,.69)
+		wheel.position.y+=clampf(road_point(Vector2(wp.x,wp.z)).y+truck.RADIUS-wp.y,-.1,.1)
+		wheel.position.y=clampf(wheel.position.y,.263,.359)
 		wheel.rotation=Vector3(truck.spin,-steer*.4 if wheel.position.z<0 else 0,0)
 
 func camera_follow(weight: float):
-	var back := truck.basis.z
-	var rush := clampf(velocity.length()/55.,0.,1.)
-	var distance := 4.95 if close_view else 7.22
-	var height := 2.55 if close_view else 3.26
-	# Smooth the boom independently of translation so the view stays close at speed.
-	boom=boom.lerp(back*distance+Vector3.UP*height,weight)
-	cam.position=truck.position+boom
-	cam.position.y=maxf(cam.position.y,land.ground(Vector2(cam.position.x,cam.position.z))+1.15)
-	cam.fov=lerpf(cam.fov,64.+rush*6.,weight)
-	cam.look_at(truck.position+Vector3.UP*1.42-back*2.45)
+	views.update(self,weight)

@@ -31,6 +31,7 @@ func install(game):
 	env.fog_light_color=Color("b8c5cf")
 	env.fog_sun_scatter=.19
 	game.cam.environment=env
+	game.get_world_3d().environment=env
 	game.cam.near=.2
 	game.cam.far=6500
 	game.add_child(game.cam)
@@ -53,8 +54,8 @@ func install(game):
 	for side in [-1.,1.]:
 		var lamp := SpotLight3D.new()
 		headlights.add_child(lamp)
-		lamp.position=Vector3(side*.78,1.08,-2.27)
-		lamp.rotation_degrees=Vector3(-5.,-side*4.,0)
+		lamp.position=Vector3(side*.55,.622,-2.27)
+		lamp.rotation_degrees=Vector3(-3.,-side*4.,0)
 		lamp.spot_range=40.
 		lamp.spot_angle=22.
 		lamp.light_energy=3.3

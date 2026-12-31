@@ -1,7 +1,7 @@
 extends SceneTree
 
 class Driver extends "res://upgrade/valley.gd":
-	func held(a: Key,_b: Key):
+	func held(a: Key):
 		return float(a==KEY_W)
 
 func _initialize():

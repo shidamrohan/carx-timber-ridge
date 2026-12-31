@@ -144,8 +144,9 @@ void fragment(){
 	pavement=max(pavement,apron);
 	vec2 local=p-chassis.xy;
 	vec2 axes=vec2(dot(local,chassis.zw),dot(local,vec2(chassis.w,-chassis.z)));
-	float contact=length(max(abs(axes)-vec2(1.6,.62),vec2(0.)));
-	ALBEDO*=mix(.36,1.,smoothstep(.0,.91,contact));
+	float contact=length(max(abs(axes)-vec2(1.72,.55),vec2(0.)));
+	float tire_contact=length((abs(axes)-vec2(1.255,.777))*vec2(.83,1.));
+	ALBEDO*=mix(.23,1.,smoothstep(.0,.65,contact))*mix(.28,1.,smoothstep(.04,.28,tire_contact));
 	float ditch=smoothstep(1.2,2.,-road.y)*(1.-smoothstep(2.,3.4,-road.y));
 	ALBEDO*=1.-.27*ditch*(1.-apron);
 	float damp=max(rain,shore*.53);
