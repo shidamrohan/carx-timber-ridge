@@ -12,6 +12,7 @@ var views := preload("res://drive_camera.gd").new()
 var spray := CPUParticles3D.new()
 var climate:=preload('res://climate.gd').new()
 var motor_audio:=preload("res://vehicle_audio/mixer.gd").new()
+var controls:=preload("res://driver_input.gd").new()
 var drive := preload("res://evo_drive.gd").new()
 var rain:=false
 var map_open := false
@@ -197,9 +198,10 @@ func _physics_process(dt):
 		return
 	climate.advance(self,dt)
 	gps.update(p,dt)
-	var throttle: float=held(KEY_W)*(1.-.65*held(KEY_SHIFT))-held(KEY_S)
-	var steer: float=held(KEY_D)-held(KEY_A)
-	var brake := Input.is_physical_key_pressed(KEY_SPACE)
+	controls.sample(self)
+	var throttle:=controls.pedal
+	var steer:=controls.steer
+	var brake:=controls.hand
 	var surface := 2 if on_deck or land.stations.reserved(p) else land.roads.kind(p)
 	var traction:=wheel_grip(p)
 	drive.surface=0 if surface>=2 else (1 if surface==1 else (2 if p.x>2650. else 4))
@@ -229,6 +231,7 @@ func _physics_process(dt):
 	align_car(drive.travel,drive.steer)
 	truck.animate(velocity.dot(f),drive.steer,drive.braking,daylight.headlights.visible,drive.rpm)
 	camera_follow(1-exp(-7*dt))
+	hud.gauges.update(velocity.length()*3.6,drive,dt)
 	hud.queue_redraw()
 
 func align_car(_distance: float,_steer: float):

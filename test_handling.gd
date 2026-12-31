@@ -23,7 +23,7 @@ func _initialize():
 		if launch==0. and v.x>=27.778: launch=(i+1)*DT
 		assert(d.rpm<=Drive.LIMIT and v.is_finite())
 	print("0-100 ",launch," s, 60s speed ",v.x*3.6," km/h, gear ",d.gear)
-	assert(launch>3. and launch<8. and d.gear==5)
+	assert(launch>3. and launch<8. and d.gear==6)
 	var dry:=stop_distance(1.)
 	var wet:=stop_distance(.78)
 	print("100-0 dry ",dry," m / wet ",wet," m")

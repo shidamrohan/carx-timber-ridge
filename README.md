@@ -74,15 +74,49 @@ Chase views follow the direction of travel with corner preview, suspension motio
 
 ## Driving dynamics
 
-The shared controller starts in AWD with a five-speed automatic, ABS and traction control. The simulated engine peaks at 383 Nm and about 279 hp. Hold Shift with W for 35% throttle on loose terrain or during a slide. Hold S to brake, then keep holding at rest to reverse. Use G for manual gears and Q / E to shift. Over-revving downshifts are blocked.
+The shared controller starts in AWD with a six-speed automatic, ABS, traction control and stability control. The simulated engine peaks at 383 Nm and about 279 hp. Hold Shift with W for 35% throttle on loose terrain or during a slide. Hold S to brake, then keep holding at rest to reverse. Use G for manual gears and Q / E to shift. Over-revving downshifts are blocked.
 
 For a slide, select RWD with V, switch traction control off with K and tap Space on corner entry. Release the handbrake and countersteer as grip returns. In the 10 km mission use Backspace to recover after a rollover. R restarts the run.
 
 The custom solver samples four contact patches, integrates independent spring and damper travel and limits combined longitudinal and lateral forces by tyre load. Terrain height and gravity determine flight and landing. Collisions use the map's existing contact probes with yaw and roll impulses. This is a driving-game approximation with no deformable body or vehicle damage simulation.
 
+### Step 1 · Physics test
+
+Open the folder containing `project.godot` in Godot 4 and press F5. Select either driving mode. Press F10 for live telemetry. Clutch shows engagement, so 0% means disconnected. Wheel load is shown as a percentage of static vehicle weight. Assists turn lime while intervening. Settings last for the current drive.
+
+| Action | Keyboard | Standard gamepad |
+| --- | --- | --- |
+| Throttle, brake and reverse | W, S | Right and left triggers |
+| Steer and handbrake | A / D, Space | Left stick, A |
+| Disconnect clutch | Hold X | Hold X |
+| Auto / manual, downshift / upshift | G, Q / E | Y, LB / RB |
+| AWD / RWD / FWD | V | D-pad down |
+| ABS, traction, stability | J, K, Z | D-pad left, right, up |
+| Telemetry, ignition | F10, I | Back, left stick click |
+| Differential locking | [ and ] | Keyboard |
+| Front anti-roll rate | Comma and period | Keyboard |
+
+1. On level ground, hold X and W. RPM should rise while the car stays still. Release X to engage the drivetrain. Shifts also operate the clutch automatically in both modes.
+2. Use G and E to shift up. Check that Q rejects a downshift that would exceed the rev limit. For a launch on mixed surfaces, compare equal torque at 0% locking with the default 46% bias setting.
+3. Brake firmly on wet asphalt. Watch the front wheel loads increase. Compare the same corner with Z on and off. ESC yields during a handbrake turn.
+4. During jumps, throttle and brake adjust pitch, and steering adjusts roll and yaw.
+
+Paths below start at the project root.
+
+| File | Role |
+| --- | --- |
+| `evo_drive.gd` | Engine, clutch, torque bias, tyre forces, assists, springs and anti-roll |
+| `wheel_rays.gd` | Finite vertical rays against the active terrain height field and optional layer 8 road colliders |
+| `driver_input.gd` | Driving controls for keyboard and first connected gamepad |
+| `valley.gd`, `upgrade/valley.gd`, `highway/drive.gd` | Connect controls to the shared solver |
+| `hud.gd`, `instruments.gd` | Shared speedometer, tachometer, shift indicator and telemetry |
+| `test_handling.gd`, `test_powertrain.gd`, `test_dynamics.gd`, `test_instruments.gd` | Run each from this directory with `godot --headless --script FILE.gd` |
+
+The car uses terrain-following chassis height with separate vertical flight. Wheel rays adjust tyre contact, load and visual travel. Optional road colliders affect individual wheel contact only. The differential approximates torque bias using load, grip and wheelspin.
+
 ## Explore Timber Ridge
 
-The Evo starts in automatic mode. Hold Shift with W for 35% throttle on loose terrain or during a slide. Hold S to brake, then keep holding briefly to reverse. W brings the car back to forward drive the same way. The speedometer displays the current gear and engine RPM. Manual mode protects against over-revving on downshifts.
+The Evo starts in automatic mode. Hold Shift with W for 35% throttle on loose terrain or during a slide. Hold S to brake, then keep holding briefly to reverse. W brings the car back to forward drive the same way. The speedometer reads ground speed in km/h. The lime needle smooths movement on a 0–300 scale while the digital readout follows speed directly. The cyan outer band tracks engine RPM, with marks every 1,000 RPM and a red zone from 7,000 to 7,650. SHIFT appears when an upshift is available. D and M identify automatic and manual gears, and R indicates reverse. Manual mode protects against over-revving on downshifts.
 
 The upgrade includes 75 routes, two H4 interchanges, mountain switchbacks, river crossings, dirt trails and seven fuel stations. Stations are landmarks for free roaming. Fuel does not deplete. Speed-based radial blur starts above 54 km/h and leaves the instruments clear.
 

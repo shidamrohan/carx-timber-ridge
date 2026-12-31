@@ -143,40 +143,81 @@ func driving_status(game,c:Vector2):
 		var key:="Backspace" if "mission" in game and game.mission else "R"
 		label(c-Vector2(0,125),key+"   Recover",17,LIME,true)
 		return
-	if help or d.notice>0.:
+	if d.tuning:
+		var center:=c-Vector2(8,209)
+		draw_rect(Rect2(center-Vector2(133,93),Vector2(266,185)),INK)
+		draw_rect(Rect2(center-Vector2(133,93),Vector2(266,3)),CYAN)
+		label(center-Vector2(0,68),"DRIVE   /   %s     %s"%[d.SYSTEMS[d.drivetrain],"AUTO" if d.automatic else "MANUAL"],16,LIME,true)
+		label(center-Vector2(0,46),"%d Nm    %d hp    %.2f bar"%[roundi(d.engine_torque),roundi(d.horsepower),d.boost],15)
+		label(center-Vector2(0,26),"Clutch %d%%      LSD %d%%"%[roundi(100.*d.clutch),roundi(100.*d.diff_lock)],15)
+		label(center-Vector2(0,6),"Anti-roll   %.1f kN/m     •     %.1f° slip"%[d.anti_roll*.001,rad_to_deg(d.slip_angle)],14)
+		for i in 3:
+			var enabled:bool=[d.abs_enabled,d.tc_enabled,d.esc_enabled][i]
+			var active:bool=[d.abs_active,d.tc_active,d.esc_active][i]
+			label(center+Vector2(82*(i-1),17),["ABS","TC","ESC"][i]+(" ON" if enabled else " OFF"),14,LIME if active else (CYAN if enabled else WHITE),active)
+		label(center+Vector2(0,40),"WHEEL LOAD    /    % body weight",12,WHITE)
+		for i in 4:
+			var x:=center.x+(i-1.5)*61.
+			var y:=center.y+57.
+			draw_rect(Rect2(x-25,y-7,50,5),Color("395369"))
+			draw_rect(Rect2(x-25,y-7,50*clampf(d.loads[i]*2.,0.,1.),5),CYAN)
+			label(Vector2(x,y+16),["FL","RL","FR","RR"][i]+" %d"%roundi(100.*d.loads[i]),13)
+	elif help or d.notice>0.:
 		var at:=c-Vector2(0,163)
 		draw_rect(Rect2(at-Vector2(126,42),Vector2(252,86)),INK)
 		label(at-Vector2(0,17),"%s    •    %d hp    •    %d Nm"%[d.SYSTEMS[d.drivetrain],roundi(d.horsepower),roundi(d.engine_torque)],16,LIME,true)
-		label(at+Vector2(0,5),"J   ABS %s      K   TC %s"%["ON" if d.abs_enabled else "OFF","ON" if d.tc_enabled else "OFF"],14)
-		label(at+Vector2(0,28),"V   Drive    •    Shift   35% gas",14,WHITE)
-	elif d.abs_active or d.tc_active or d.air>.15 or absf(d.slip_angle)>.18 and game.velocity.length()>6.:
+		label(at+Vector2(0,5),"J ABS %s   K TC %s   Z ESC %s"%["ON" if d.abs_enabled else "OFF","ON" if d.tc_enabled else "OFF","ON" if d.esc_enabled else "OFF"],14)
+		label(at+Vector2(0,28),"V   Drive    •    F10   Tuning",14,WHITE)
+	elif d.esc_active or d.abs_active or d.tc_active or d.air>.15 or absf(d.slip_angle)>.18 and game.velocity.length()>6.:
 		var status:="ABS" if d.abs_active else ("TC" if d.tc_active else "SLIDE")
+		if d.esc_active:status="ESC"
 		if d.air>.15:status="AIR   %.1f m"%d.air
 		label(c-Vector2(0,114),status,14,LIME,true)
 
-func speedometer(game,c: Vector2,speed: float):
+var gauges:=preload("res://instruments.gd").new()
+
+func speedometer(game,c:Vector2,speed:float):
 	driving_status(game,c)
-	var start := deg_to_rad(140)
-	var sweep := deg_to_rad(260)
-	var frac := clampf(speed/440.,0,1)
-	draw_circle(c,99,Color("081321a0"))
-	draw_arc(c,95,start,start+sweep,100,WHITE,2,true)
-	draw_arc(c,95,start+sweep*.82,start+sweep,30,Color("ff5672"),4,true)
-	if frac>.001:
-		draw_arc(c,95,start,start+sweep*frac,90,LIME,5,true)
-	for i in 45:
-		var f := Vector2.from_angle(start+sweep*i/44.)
-		draw_line(c+f*(78 if i%4==0 else 87),c+f*92,WHITE,2 if i%4==0 else 1,true)
-		if i%8==0:
-			label(c+f*68+Vector2(0,4),str(i*10),11)
-	var tip := Vector2.from_angle(start+sweep*frac)
-	draw_line(c+tip*72,c+tip*103,LIME,4,true)
-	label(c+Vector2(0,23),str(roundi(speed)),58,Color.WHITE,true)
-	label(c+Vector2(0,47),"KM/H",14,WHITE,true)
-	var mode := "D" if game.drive.automatic else "M"
-	var gear := "R" if game.drive.gear==0 else mode+str(game.drive.gear)
-	label(c-Vector2(0,32),gear+"   "+str(roundi(game.drive.rpm/50.)*50)+" RPM",12,LIME,true)
-	label(c+Vector2(0,92),surface_label(game),14,Color.WHITE,true)
+	var d=game.drive
+	if not gauges.initialized:gauges.update(speed,d,0.)
+	var start:=deg_to_rad(138.)
+	var sweep:=deg_to_rad(264.)
+	var hot:=Color("ff5051")
+	var accent:=hot if gauges.shift_light(d) else LIME
+	draw_circle(c,108,Color("050c16b8"),true,-1.,true)
+	draw_circle(c,101,Color("0913219c"),true,-1.,true)
+	draw_arc(c,98,start,start+sweep,120,Color("b8ccd84e"),1.5,true)
+	# Outer rev band with a separate redline calibrated to the engine limit.
+	var threshold:float=gauges.SHIFT_RPM/d.LIMIT
+	var rpm_frac:=clampf(gauges.tach/d.LIMIT,0.,1.)
+	draw_arc(c,104,start,start+sweep,120,Color("7791ac55"),5.,true)
+	draw_arc(c,104,start+sweep*threshold,start+sweep,24,Color("ca343d"),5.,true)
+	if rpm_frac>.001:
+		draw_arc(c,104,start,start+sweep*minf(threshold,rpm_frac),120,CYAN,5.,true)
+	if rpm_frac>threshold:
+		draw_arc(c,104,start+sweep*threshold,start+sweep*rpm_frac,20,hot,7.,true)
+	for i in range(1,8):
+		var axis:=Vector2.from_angle(start+sweep*i*1000./d.LIMIT)
+		draw_line(c+axis*100.,c+axis*108.,Color("0b1520"),2.,true)
+	# Five km/h ticks, with a longer index every fifty.
+	for i in 61:
+		var axis:=Vector2.from_angle(start+sweep*i/60.)
+		var major:=i%10==0
+		var radius:=82. if major else (87. if i%2==0 else 92.)
+		draw_line(c+axis*radius,c+axis*97.,Color.WHITE if major else WHITE,2.6 if major else 1.2,true)
+		if major:label(c+axis*70.+Vector2(0,4),str(i*5),13,Color.WHITE,true)
+	var angle:=start+sweep*gauges.needle/gauges.FULL_SCALE
+	var tip:=Vector2.from_angle(angle)
+	var width:=tip.orthogonal()*3.5
+	draw_arc(c,98,start,angle,96,LIME,2.,true)
+	draw_colored_polygon([c+tip*76.-width,c+tip*76.+width,c+tip*102.],LIME)
+	draw_line(c+tip*77.,c+tip*98.,Color.WHITE,1.3,true)
+	label(c-Vector2(0,35),"%d RPM"%(roundi(d.rpm/10.)*10 if d.ignition else 0),13,CYAN,true)
+	label(c+Vector2(0,18),str(roundi(speed)),52,Color.WHITE,true)
+	label(c+Vector2(0,39),"KM/H",13,WHITE,true)
+	draw_rect(Rect2(c+Vector2(-25,48),Vector2(50,27)),accent)
+	label(c+Vector2(0,69),gauges.gear_text(d),21,Color("07111c"),true)
+	label(c+Vector2(0,95),"SHIFT" if gauges.shift_light(d) else surface_label(game),13,hot if gauges.shift_light(d) else WHITE,true)
 
 func surface_label(game)->String:
 	var roads=game.land.roads

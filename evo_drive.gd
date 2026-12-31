@@ -5,7 +5,7 @@ var ignition:=true
 var in_water:=false
 
 # SI units. Wheel order follows the Evo's four hub pivots: FL, RL, FR, RR.
-const RATIOS := [3.17,2.93,1.95,1.41,1.03,.761]
+const RATIOS := [3.17,2.93,1.95,1.45,1.14,.92,.761]
 const FINAL := 4.45
 const MASS := 1380.
 const TYRE := .33285
@@ -25,6 +25,19 @@ var automatic:=true
 var drivetrain:=0
 var abs_enabled:=true
 var tc_enabled:=true
+var rays:=preload("res://wheel_rays.gd").new()
+var esc_enabled:=true
+var esc_active:=false
+var tuning:=false
+var diff_lock:=.46
+var anti_roll:=7800.
+var boost:=0.
+var clutch_pedal:=0.
+var clutch:=1.
+var air_pitch:=0.
+var drive_split:=[.24,.26,.24,.26]
+var wheel_slip:=[0.,0.,0.,0.]
+var wheel_angle:=[0.,0.,0.,0.]
 var tc_active:=false
 var abs_active:=false
 var gear:=1
@@ -65,6 +78,15 @@ var last_dt:=1./60.
 
 func reset():
 	in_water=false
+	rays.contact.fill(true)
+	rays.distance.fill(0.)
+	wheel_slip.fill(0.)
+	wheel_angle.fill(0.)
+	esc_active=false
+	air_pitch=0.
+	boost=0.
+	clutch_pedal=0.
+	clutch=1.
 	gear=1
 	rpm=IDLE
 	engine_torque=0.
@@ -102,13 +124,19 @@ func configure(key:Key)->bool:
 		KEY_V:drivetrain=(drivetrain+1)%3
 		KEY_J:abs_enabled=not abs_enabled
 		KEY_K:tc_enabled=not tc_enabled
+		KEY_Z:esc_enabled=not esc_enabled
+		KEY_F10:tuning=not tuning
+		KEY_BRACKETLEFT,KEY_BRACKETRIGHT:
+			diff_lock=clampf(diff_lock+(.05 if key==KEY_BRACKETRIGHT else -.05),0.,1.)
+		KEY_COMMA,KEY_PERIOD:
+			anti_roll=clampf(anti_roll+(600. if key==KEY_PERIOD else -600.),0.,18000.)
 		_:return false
 	notice=2.5
 	return true
 
 func change(delta:int,speed:float):
 	if not ignition or gear==0 or shift_time>0.:return
-	var next:=clampi(gear+delta,1,5)
+	var next:=clampi(gear+delta,1,RATIOS.size()-1)
 	if next==gear or (delta<0 and absf(speed)*RATIOS[next]*RPM_PER_MS>LIMIT):return
 	gear=next
 	shift_time=.145
@@ -127,6 +155,16 @@ func share(i:int)->float:
 	var front:float=FRONT_SHARE[drivetrain]
 	return .5*(front if i%2==0 else 1.-front)
 
+# Bias each driven axle towards the tyre with usable load and less wheelspin.
+# A zero lock setting gives equal axle torque. Both sides always sum to axle input.
+func differential():
+	for i in 2:
+		var left:float=loads[i]*grip_scale[i]/(1.+absf(spin_speed[i])*.18)
+		var right:float=loads[i+2]*grip_scale[i+2]/(1.+absf(spin_speed[i+2])*.18)
+		var bias:=0. if left+right<.001 else diff_lock*(left-right)/(left+right)
+		drive_split[i]=share(i)*(1.+bias)
+		drive_split[i+2]=share(i)*(1.-bias)
+
 func engine(dt:float,speed:float,pedal:float,hand:bool,flying:bool)->float:
 	var pace:=absf(speed)
 	var changing:=pedal!=0. and (pedal<0.)!=(gear==0)
@@ -143,17 +181,23 @@ func engine(dt:float,speed:float,pedal:float,hand:bool,flying:bool)->float:
 	var driven:=pace
 	for i in 4:driven+=share(i)*absf(spin_speed[i])
 	var shaft:float=driven*RATIOS[gear]*RPM_PER_MS
-	if automatic and gear>0 and not flying:
+	if automatic and gear>0 and not flying and clutch_pedal<.1:
 		if shaft>7000. and slip<.23:change(1,speed)
 		elif shaft<(3150. if throttle>0. else 1920.):change(-1,speed)
 	var target:=maxf(IDLE+throttle*2100.,shaft)
-	if flying:target=IDLE+throttle*(LIMIT-IDLE)
+	var free_rev:=IDLE+throttle*(LIMIT-IDLE)
+	var coupling:=0. if shift_time>.055 else 1.-clutch_pedal
+	clutch=minf(coupling,clutch+dt*9.)
+	target=lerpf(free_rev,target,clutch) if not flying else free_rev
 	if shift_time>0.:target=maxf(IDLE,pace*RATIOS[gear]*RPM_PER_MS)
 	rpm=lerpf(rpm,minf(target,LIMIT),1.-exp(-dt*14.))
-	engine_torque=torque(rpm)*throttle
-	if shift_time>0. or shaft>=LIMIT or (gear==0 and pace>12.):engine_torque=0.
+	# The torque table is the full-boost envelope, not additional boost.
+	var demand:=throttle*smoothstep(1400.,3300.,rpm)*clutch if shift_time<=0. and not flying else 0.
+	boost=lerpf(boost,demand,1.-exp(-dt*(4.8 if demand>boost else 10.)))
+	engine_torque=torque(rpm)*throttle*(.74+.26*boost)
+	if shift_time>0. or (shaft>=LIMIT and clutch>.5) or (gear==0 and pace>12.):engine_torque=0.
 	horsepower=engine_torque*rpm*TAU/(60.*745.7)
-	return engine_torque*RATIOS[gear]*FINAL*.89/TYRE*(-1. if gear==0 else 1.)
+	return clutch*engine_torque*RATIOS[gear]*FINAL*.89/TYRE*(-1. if gear==0 else 1.)
 
 func weight_transfer():
 	var front:=clampf(.58-acceleration.x*CG/(BASE*G),.19,.86)
@@ -163,7 +207,10 @@ func weight_transfer():
 		var axle:=front if i%2==0 else 1.-front
 		var outer:=1. if i<2 else -1.
 		var sprung:float=compression[i]*21500.+damper[i]*1650.
-		loads[i]=maxf(0.,axle*(.5+outer*transfer)+sprung/(MASS*G))
+		var other:=i^2
+		if rays.contact[other]:
+			sprung+=anti_roll*(compression[i]-compression[other])*(1. if i%2==0 else .82)
+		loads[i]=maxf(0.,axle*(.5+outer*transfer)+sprung/(MASS*G)) if rays.contact[i] else 0.
 		total+=loads[i]
 	for i in 4:loads[i]/=maxf(1.,total)
 
@@ -171,7 +218,10 @@ func step(dt:float,v:Vector2,heading:float,pedal:float,turn:float,hand:bool,grip
 	last_dt=clampf(dt,.001,1./40.)
 	notice=maxf(0.,notice-dt)
 	in_water=water
+	esc_active=false
 	if not ignition:
+		boost=0.
+		clutch=0.
 		rpm=0.
 		engine_torque=0.
 		horsepower=0.
@@ -194,13 +244,19 @@ func step(dt:float,v:Vector2,heading:float,pedal:float,turn:float,hand:bool,grip
 	steer_angle=steer*.55/(1.+.0041*pace*pace)
 	if flying or absf(roll)>.72:
 		loads.fill(0.)
+		if flying and not overturned:
+			air_pitch=move_toward(air_pitch,pedal*.21,dt*.56)
+			roll_rate=clampf(roll_rate-turn*dt*1.8,-8.,8.)
+			yaw+=turn*dt*.65
 		yaw*=exp(-dt*(.3 if flying else 3.))
 		travel=speed*dt
 		for i in 4:
 			var spin:float=rpm/(RATIOS[gear]*RPM_PER_MS)*signf(thrust) if share(i)>0. and thrust!=0. else speed
 			spin_angle[i]-=spin*dt/TYRE
 		return v if flying else v.move_toward(Vector2.ZERO,dt*6.9)
+	air_pitch=move_toward(air_pitch,0.,dt*2.)
 	weight_transfer()
+	differential()
 	var fx:=0.
 	var fy:=0.
 	var moment:=0.
@@ -213,7 +269,7 @@ func step(dt:float,v:Vector2,heading:float,pedal:float,turn:float,hand:bool,grip
 		var angle:=steer_angle if front else 0.
 		var local:=Vector2(speed-yaw*lateral,side+yaw*arm).rotated(-angle)
 		var cap:float=11.15*MASS*loads[i]*grip*grip_scale[i]*(.72 if water else 1.)
-		var request:=thrust*share(i)
+		var request:float=thrust*drive_split[i]
 		var locked:=hand and not front
 		var brake_force:=0.
 		if service:
@@ -235,12 +291,14 @@ func step(dt:float,v:Vector2,heading:float,pedal:float,turn:float,hand:bool,grip
 		if locked:spin_target=-local.x
 		elif excess>0.:spin_target=signf(request)*minf(22.,excess*.0045 if not tc_enabled else 1.1)
 		spin_speed[i]=lerpf(spin_speed[i],spin_target,1.-exp(-dt*15.))
-		var ratio:=absf(spin_speed[i])/maxf(5.,pace)
+		wheel_slip[i]=spin_speed[i]/maxf(5.,absf(local.x))
+		var ratio:=absf(float(wheel_slip[i]))
 		peak=maxf(peak,ratio)
 		var sliding:=smoothstep(.1,.62,ratio)
 		var longitudinal:=clampf(request,-cap,cap)*(1.-.23*sliding)-signf(local.x)*brake_force
 		var lat_limit:=sqrt(maxf(0.,cap*cap-longitudinal*longitudinal))
 		var alpha:=atan2(local.y,maxf(4.,absf(local.x)))
+		wheel_angle[i]=alpha
 		var lateral_force:float=-cap*tanh(alpha*(9. if loose else 12.))
 		# Progressive grip loss past the peak slip angle, with some residual bite.
 		lateral_force*=1.-.18*smoothstep(.18,.6,absf(alpha))
@@ -261,10 +319,17 @@ func step(dt:float,v:Vector2,heading:float,pedal:float,turn:float,hand:bool,grip
 	side+=ay*dt
 	if absf(side)<.008:side=0.
 	# Tyre moments steer the car. A light yaw damper helps countersteering.
+	# Bounded corrective yaw moment. Leave handbrake initiation unassisted.
+	if esc_enabled and not hand and speed>5.:
+		var reference:=clampf(speed*tan(steer_angle)/BASE,-G*grip/speed,G*grip/speed)
+		var error:=yaw-reference-clampf(slip_angle,-.5,.5)*1.6
+		var intervention:=smoothstep(.085,.29,absf(slip_angle))*smoothstep(.08,.48,absf(error))
+		esc_active=intervention>.02
+		moment-=clampf(error*4100.,-2800.,2800.)*intervention*minf(1.,grip)
 	yaw+=moment/2180.*dt
 	# As lock is released, countersteering transfers lateral authority back
 	# to the front. Blend out this arcade assist once the rear hooks up.
-	if not hand and speed>3. and turn*slip_angle>0.:
+	if esc_enabled and not hand and speed>3. and turn*slip_angle>0.:
 		var counter:=smoothstep(.08,.38,absf(slip_angle))*absf(turn)
 		yaw=lerpf(yaw,clampf(slip_angle*2.,-1.6,1.6),1.-exp(-dt*counter*8.))
 	yaw*=exp(-dt*(.32 if hand else .84))
@@ -349,20 +414,23 @@ func pose(car:Node3D,center:Vector3,ground_basis:Basis,sample:Callable):
 		air_basis=ground_basis
 	else:
 		air_basis=Basis(Vector3.UP,-yaw*last_dt)*air_basis
-		var pitch:=clampf(vertical*.015,-.16,.16)
+		var pitch:=clampf(vertical*.015,-.16,.16)+air_pitch
 		upright=air_basis*Basis(Vector3.RIGHT,pitch)
 	var body:=upright*Basis(Vector3.RIGHT,tilt.x)*Basis(Vector3.BACK,tilt.z+roll)
 	var lift:=.88*absf(sin(roll))+.72*absf(cos(roll))-.72
 	var pivot:=upright.y*.72-body.y*.72
 	car.transform=Transform3D(body,center+pivot+Vector3.UP*(air+tilt.y+lift))
 	car.spin-=travel/TYRE
+	var space:PhysicsDirectSpaceState3D
+	if car.is_inside_tree() and Engine.is_in_physics_frame():
+		space=car.get_world_3d().direct_space_state
 	for i in 4:
 		var hub:Node3D=car.wheels[i]
 		var neutral:=car.to_global(Vector3(hub.position.x,TYRE,hub.position.z))
-		var ground:Vector3=sample.call(Vector2(neutral.x,neutral.z))
-		var target:=clampf((ground.y+TYRE-neutral.y)/maxf(.55,body.y.y),-.119,.105)
-		if absf(roll)>.72:target=-.105
+		var target:=rays.cast(i,neutral,TYRE,body.y.y,sample,space)
+		if absf(roll)>.72:
+			rays.contact[i]=false
+			target=-.105
 		spring(i,target)
 		hub.position.y=TYRE+compression[i]
 		hub.rotation=Vector3(spin_angle[i],-steer_angle if i%2==0 else 0.,0.)
-

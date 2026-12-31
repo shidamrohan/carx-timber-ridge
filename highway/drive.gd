@@ -9,6 +9,7 @@ var truck:=preload("res://truck.gd").new()
 var daylight:=preload("res://daylight.gd").new()
 var climate:=preload('res://climate.gd').new()
 var motor_audio:=preload("res://vehicle_audio/mixer.gd").new()
+var controls:=preload("res://driver_input.gd").new()
 var drive:=preload("res://evo_drive.gd").new()
 var views:=preload("res://drive_camera.gd").new()
 var cam:=Camera3D.new()
@@ -248,7 +249,8 @@ func _physics_process(dt):
 		update_weather(land.base-p.y)
 		walk(dt)
 		return
-	step(dt,held(KEY_W)*(1.-.65*held(KEY_SHIFT))-held(KEY_S),held(KEY_D)-held(KEY_A),held(KEY_SPACE)>0,held(KEY_F)>0)
+	controls.sample(self)
+	step(dt,controls.pedal,controls.steer,controls.hand,controls.refuel)
 
 func step(dt:float,pedal:float,turn:float,brake:bool,refuel:bool):
 	if result!="":return
@@ -327,6 +329,7 @@ func step(dt:float,pedal:float,turn:float,brake:bool,refuel:bool):
 	if land.covered(camera_s):
 		var center:=land.axis(camera_s).x
 		cam.position.x=clampf(cam.position.x,center-9.7,center+9.7)
+	hud.gauges.update(velocity.length()*3.6,drive,dt)
 	hud.queue_redraw()
 
 func align_vehicle():
