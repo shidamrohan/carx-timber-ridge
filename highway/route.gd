@@ -229,6 +229,8 @@ func batch(tile:Node3D,mesh:Mesh,color:Color,items:Array,limit:float):
 	var node:=MultiMeshInstance3D.new()
 	node.multimesh=mm
 	node.visibility_range_end=limit
+	if mesh==forest.scrub or mesh==forest.meadow or limit==190.0 or mesh==forest.bush:
+		node.cast_shadow=GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
 	if mesh==box or mesh==post:
 		var material:=StandardMaterial3D.new()
 		material.albedo_color=color
@@ -325,7 +327,14 @@ func populate(tile:Node3D,k:int):
 			reflectors.append(Transform3D(Basis.from_scale(Vector3(.138,.16,.138)),pos+Vector3.UP*.88))
 	obstacles[k]=solids
 	batch(tile,trunk,Color.WHITE,trunks,650.)
-	batch(tile,forest.pine if zone==3 else forest.tree,Color.WHITE,crowns,660.)
+	var canopy:float=[185.,265.,365.,485.][preload("res://preferences.gd").values[0]]
+	batch(tile,forest.pine if zone==3 else forest.tree,Color.WHITE,crowns,canopy)
+	if not crowns.is_empty():
+		var far:=[]
+		for t in crowns:
+			far.append(Transform3D(t.basis.scaled_local(Vector3(2.5,2.8,2.5)),t.origin+t.basis.y*6.))
+		batch(tile,forest.bush,Color.WHITE,far,660.)
+		tile.get_child(-1).visibility_range_begin=canopy
 	batch(tile,forest.branches,Color.WHITE,crowns,170.)
 	batch(tile,forest.stone,Color.WHITE,rocks,290.)
 	batch(tile,forest.scrub if zone==1 and not meadow else forest.meadow,Color.WHITE,grass,105.)
@@ -378,8 +387,10 @@ func attach_tile(k:int,arrays:Array):
 func _exit_tree():
 	if worker.is_started():worker.wait_to_finish()
 
-func stream(s:float,instant:=false):
-	var center:=floori(s/LENGTH)
+func stream(s:float,instant:=false,startup:=false,speed:=0.):
+	# Bias the nine-section window up to 180 m into the direction of travel.
+	var lead:=0. if instant else clampf(speed*2.,-180.,180.)
+	var center:=floori((s+lead)/LENGTH)
 	for k in chunks.keys():
 		if absi(k-center)>4:
 			chunks[k].queue_free()
@@ -390,7 +401,12 @@ func stream(s:float,instant:=false):
 		if not instant and worker.is_alive():return
 		var result:Array=worker.wait_to_finish()
 		if absi(pending-center)<=4:attach_tile(pending,result)
-	for offset in [0,1,-1,2,-2,3,-3,4,-4]:
+	# Initialize the immediate road and first stop. Stream the horizon afterwards.
+	var order:=[0,1,-1,2] if startup else [0,1,-1,2,-2,3,-3,4,-4]
+	if not instant and absf(speed)>32.:
+		order=[0,1,-1,2,3,-2,4,-3,-4]
+	for offset in order:
+		if not instant and speed< -32.:offset=-offset
 		var k:int=center+offset
 		if chunks.has(k):continue
 		if not instant:

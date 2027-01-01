@@ -9,12 +9,54 @@ An open-world off-road driving game built in Godot 4. Explore **129.6 km²** of 
 Use **Godot 4.8 Standard** with the GL Compatibility renderer. The project uses GDScript and includes its textures.
 
 1. Clone this repository and import `project.godot` in Godot.
-2. Press **F5** to choose a drive. **1** opens the existing world and **2** starts Highway Road. Click a card or use the arrow keys and Enter. Press **Esc** while driving to return to the menu. The Windows launchers use the local Godot install. **Play CARX.bat** selects the original world for option 1 and **Play Timber Ridge Upgrade.bat** selects the upgraded world.
+2. Press **F5** to choose a drive. **1** opens the existing world and **2** starts Highway Road. Click an option or use the arrow keys and Enter. Press **Esc** while driving to pause and select Main menu. The Windows launchers use the local Godot install. **Play CARX.bat** selects the original world for option 1 and **Play Timber Ridge Upgrade.bat** selects the upgraded world.
 3. In Open World, press **M** to choose a destination. Try **F7** for a high-speed run or **F9** to visit a highway service station.
+
+### Interface and cameras
+
+| Default control | Action |
+| --- | --- |
+| S at the title screen | Adjust graphics, frame limit, motion blur, audio, steering device and keyboard bindings |
+| Esc or controller Start during a drive | Pause the simulation, open settings, switch cameras or leave the drive |
+| M then / in Open World | Search for a place, road or fuel stop. Use arrows and Enter to set a route |
+| Tab on the map outside search | Cycle through all roads, highways, backroads, dirt trails and fuel stops |
+| F11 | Freeze for a photo. Drag or use arrows to orbit, scroll for distance, use minus and equals for lens angle and Enter to save a PNG |
+| F12 | Track the moving car with a cinematic camera and hide the HUD |
+| Esc in either camera | Return to driving |
+
+The HUD shows speed, RPM, redline, gear, shift lights and ABS and traction control status. Open World estimates upcoming turns from route geometry. Highway Road gives a fuel lane approach cue.
+
+Use the D-pad and A/B to navigate menus. With a wheel connected, choose **Settings → Controller → Wheel**, select the device, assign steering and pedal axes, then set pedal ranges, steering inversion and dead zone. Wheel input requires a device exposed as a joypad by Godot. Force feedback is unsupported.
+
+Godot stores settings in `user://settings.cfg` and photos in `user://TR_*.png`. On Windows look under `%APPDATA%\Godot\app_userdata\CARX - Timber Ridge`. The title screen lives in `modes.gd`, shared in-game menus and cameras in `drive_ui.gd`, and control settings in `preferences.gd`. Run `godot --headless --script test_ui.gd` from the project root for UI checks. Omit `--headless` to test PNG capture and generate previews under `.godot/ui_*.png`.
+
+### Performance and Windows builds
+
+Choose **S → Graphics** on the title screen or **Esc → Settings** while driving. Resolution, anti-aliasing, ambient occlusion in Highway Road and sunlight shadows change immediately. Foliage and traffic detail distances update when new tiles or vehicles spawn. Restart the drive for a uniform change.
+
+| Preset | Render scale | MSAA | Sun shadow range | Open-world ground cover |
+| --- | --- | --- | --- | --- |
+| Low | 75% | Off | 65 m | 36% |
+| Medium | 90% | 2× | 110 m | 62% |
+| High | 100% | 2× | 170 m | 85% |
+| Ultra | 100% | 4× | 245 m | 100% |
+
+Under **Performance overlay**, choose FPS or Detailed for frame time, half-second peak, draw calls, resident chunks and GPU memory when the renderer reports it. The built-in benchmark measures the first rendered scene, then samples 150 stationary frames after warm-up. Use the separate streaming test to check road availability at 100 m/s.
+
+For a Windows x64 release, use a Git checkout, PowerShell, Godot 4.8 Standard and its matching Windows release template. Run the commands from the project root. The build script creates a separate import workspace under `.godot/export-*`, enables compressed mipmapped terrain textures, bakes both maps and embeds the game files in one executable. Old export workspaces may be cleared between builds.
+
+```powershell
+.\build_windows.ps1 -Godot C:\Godot_v4.8-stable_win64_console.exe
+.\build\TimberRidge.exe
+.\build\TimberRidge.exe -- --benchmark free
+godot --headless --script test_streaming.gd
+```
+
+Benchmark options are `world`, `upgrade`, `mission` and `free`. For an ordinary session on the upgraded map use `TimberRidge.exe -- upgrade` and choose Open World. The executable is a local build artifact excluded from Git.
 
 ### Highway Road
 
-**2** starts the 10 km petrol run. Reach the illuminated canopy on the right before the tank empties. The timer begins with the first throttle input. Repeated hard acceleration and sustained high speeds use more fuel. **Backspace** recovers the car, **R** restarts the same route and **Esc** returns to the menu. The result shows time and peak speed.
+**2** starts the 10 km petrol run. Reach the illuminated canopy on the right before the tank empties. The timer begins with the first throttle input. Repeated hard acceleration and sustained high speeds use more fuel. **Backspace** recovers the car, **R** restarts the same route and **Esc** pauses the drive. The result shows time and peak speed.
 
 Press **F** at the drive menu for the endless free drive with refuelling and shop visits. Both drives apply a final colour grade after ACES and motion blur, with the HUD drawn last.
 
@@ -67,6 +109,35 @@ godot --path . res://upgrade/valley.tscn
 The engine starts automatically. Parking at a highway shop switches it off and returning restarts it. The cockpit filters exterior noise. Tunnel entrances blend in stereo echoes. RPM, throttle, slip, water contact and road material drive the mix. Run `python vehicle_audio/bake.py` to regenerate the original synthesized WAV bank with standard Python. The game uses the baked files directly.
 
 Run `godot --headless --script test_vehicle_audio.gd` to check the mixer. Append `-- --preview` to capture an 11-second test drive in `.godot/vehicle_audio_preview.wav`.
+
+## My Garage
+
+Press G on the mode selection screen. The original Series II rally sedan is equipped on first launch. Five original procedural builds share its wheelbase and driving controller. Each has its own mass, torque multiplier, centre of gravity, wheels and loose-surface grip.
+
+| Control | Action |
+| --- | --- |
+| Q / E or click a vehicle | Switch between all six builds |
+| Up / Down | Select a setting |
+| Left / Right or click a setting’s arrows | Change the value |
+| Mouse drag and scroll | Orbit and zoom |
+| R | Restore the current vehicle’s factory build in preview |
+| Enter | Save every build and equip the selected car |
+| Esc | Leave without saving edits |
+
+Paint, wheels, rim finish, body kit and rear aero are visual options. Ride height, engine stages, drive layout, differential lock and anti-roll rate affect handling. F10 adjustments during a drive remain temporary. Garage saves are local in `user://collection.cfg`. The existing rally sedan retains its original wing and animated wipers. The new bodies use simplified cabins and lights.
+
+The project root contains `garage.tscn` and `garage.gd` for the workshop, `garage_panel.gd` for the menu, `collection.gd` for saved profiles and `collection_body.gd` for new vehicle geometry. Run `godot --headless --script test_collection.gd` for garage checks using a separate test save.
+
+## Traffic and town life
+
+Traffic runs automatically in both modes and the fuel mission. Cars, box trucks and buses follow local paved routes. Highway traffic targets 12 nearby vehicles in Cedar Valley, 7 in Sunstone Canyon, 10 in Golden Prairie and 6 in North Pass. The actual number depends on available space. Faster drivers can pass in a clear lane and return when the gap opens.
+
+Look for signals at Red Basin and Sandstone Road, and at Pine Valley Road and Willow Parkway. Vale Market has parked cars and pedestrians. Highway stations reserve one parking bay for a parked car. The other side remains available to visit the shop.
+
+- `traffic.gd` manages nearby traffic, pedestrian routes, signals, contacts and ambient sound.
+- `traffic_models.gd` builds shared lightweight vehicle and pedestrian meshes in Godot.
+- `vehicle_audio/bake.py` generates the original breeze, birds, rain, town and passing-engine loops alongside the vehicle sounds.
+- Run `godot --headless --script test_traffic.gd` to check all modes.
 
 ## Camera
 

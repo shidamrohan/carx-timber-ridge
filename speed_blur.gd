@@ -19,7 +19,7 @@ func _process(dt):
 	var game=get_parent()
 	var views=game.views
 	var speed:float=game.velocity.length()
-	var blocked:bool=game.map_open or views.looking or game.drive.overturned or speed<START_SPEED
+	var blocked:bool=preload("res://preferences.gd").values[1]==0 or game.map_open or views.looking or game.drive.overturned or speed<START_SPEED
 	if blocked:
 		strength=0.
 		visible=false

@@ -46,6 +46,9 @@ func _draw():
 	draw_rect(Rect2(24,24,252,70),INK)
 	label(Vector2(150,54),game.land.REGIONS[game.land.region(s)].to_upper(),22,Color.WHITE,true)
 	label(Vector2(150,80),game.land.SEASONS[game.season]+"   /   "+game.weather,15,CYAN)
+	if not game.can_park and not game.at_pump and d<550. and d>40. and game.forward_sign>0:
+		draw_rect(Rect2(24,111,252,46),INK)
+		label(Vector2(150,141),"↗   Fuel lane   ·   %d m"%roundi(d),18,CYAN,true)
 	if game.mission:
 		if d<175.:
 			label(Vector2(size.x*.5,size.y-76),"Drive under the PETROL PUMP sign",18,LIME,true)

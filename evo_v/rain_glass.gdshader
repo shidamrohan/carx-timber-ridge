@@ -37,9 +37,13 @@ void fragment(){
 		ripple=d*drops*1.7;
 	}
 	NORMAL=normalize(NORMAL+vec3(ripple.x,ripple.y,0.));
+	if(panel.z>.8 && FRONT_FACING){
+		float wire=abs(fract((panel.y-.94)*31.)-.5);
+		drops+=.39*(1.-smoothstep(.015,.055,wire))*(1.-smoothstep(.06,.25,fwidth(panel.y)*31.));
+	}
 	float edge=pow(1.-abs(dot(VIEW,NORMAL)),3.);
 	ROUGHNESS=.09;
 	SPECULAR=.79;
 	ALBEDO=mix(vec3(.046,.084,.107),vec3(.26,.36,.41),drops);
-	ALPHA=clamp((FRONT_FACING?.41:.095)+.34*edge+drops*.35,.04,.83);
+	ALPHA=clamp((FRONT_FACING?.65:.095)+.34*edge+drops*.35,.04,.83);
 }

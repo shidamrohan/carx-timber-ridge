@@ -111,3 +111,20 @@ def thunder(t):
     boom=sum(exp(-k*(t-start)) for start,k in [(0,2.4),(.19,2.9),(.72,1.6),(1.41,2.3)] if t>=start)
     return rumble()*boom*(.83+.17*cos(14*t))+.16*crackle()*(exp(-14*t)+.4*exp(-24*abs(t-.19)))
 save('thunder',5.,thunder,False)
+
+# Original looping environmental effects. Crossfade the tail with the start.
+wind_bed = filtered(75, 460)
+rain_bed = filtered(750, 9600)
+city_bed = filtered(45, 285)
+pass_bed = filtered(170, 1800)
+save('breeze', 7, lambda t: wind_bed()*(.64+.22*sin(1.7*t)+.11*cos(3*t)))
+save('rainfall', 6, lambda t: rain_bed()*(.72+.12*cos(8*t)) + (.36*rng.random() if rng.random()<.003 else 0))
+save('city', 8, lambda t: city_bed()*(.8+.2*cos(4*t))+.013*sin(2*tau*61*t+2*sin(3*t)))
+save('passing', 3, lambda t: pass_bed()*.44+.064*sin(tau*92*t)+.03*sin(tau*184*t))
+def birds(t):
+    for start, f, duration in [(.68,3240,.19),(.95,2750,.16),(3.6,2150,.31),(6.5,3600,.15),(6.69,3280,.24)]:
+        u=(t-start)/duration
+        if 0<u<1:
+            return sin(tau*duration*(f*u+530*u*u-420*u**3)+1.7*sin(53*u))*sin(u*tau*.5)**2
+    return 0.
+save('birds', 10, birds)

@@ -339,33 +339,11 @@ func furnish(id: int):
 	batch(self,BoxMesh.new(),Color("ff992c"),reflectors)
 	batch(self,BoxMesh.new(),Color("096449"),panels)
 
-var streamed_center := Vector2i.MAX
-func stream(p: Vector2,instant := false):
+var streaming:=preload("res://tile_stream.gd").new()
+const Pref=preload("res://preferences.gd")
+func stream(p:Vector2,instant:=false,velocity:=Vector2.ZERO):
 	ground_cover(p,instant)
-	var center := Vector2i((p/TILE).floor())
-	if center==streamed_center:
-		return
-	streamed_center=Vector2i.MAX
-	for k in tiles.keys():
-		if Vector2(k-center).length()>4.7:
-			for key in tile_keys[k]:
-				obstacles.erase(key)
-			tile_keys.erase(k)
-			tiles[k].queue_free()
-			tiles.erase(k)
-	var budget := 9 if instant else 1
-	for radius in 5:
-		for y in range(-radius,radius+1):
-			for x in range(-radius,radius+1):
-				var k := center+Vector2i(x,y)
-				if tiles.has(k) or x*x+y*y>22:
-					continue
-				build(k)
-				budget-=1
-				if budget==0:
-					return
-
-	streamed_center=center
+	streaming.update(self,p,instant,velocity)
 
 func build(k: Vector2i):
 	var verts := PackedVector3Array()
@@ -391,9 +369,15 @@ func build(k: Vector2i):
 	add_child(surface)
 	tiles[k]=surface
 	tile_keys[k]=[]
+
+func populate(k:Vector2i):
+	var surface:MeshInstance3D=tiles[k]
 	var rural:=preload("res://countryside.gd").new()
 	rural.build(self,surface,k)
 	scatter(surface,k,rural.plots)
+
+func decorate(k:Vector2i):
+	var surface:MeshInstance3D=tiles[k]
 	fittings.populate(self,surface,k)
 	forest.details(self,surface,k)
 	props.decorate(surface,k)
@@ -409,9 +393,9 @@ func batch(tile: Node3D,mesh: Mesh, color: Color, transforms: Array, limit := 0.
 		m.set_instance_transform(i,transforms[i])
 	var node := MultiMeshInstance3D.new()
 	node.multimesh=m
-	var mat := StandardMaterial3D.new()
-	mat.albedo_color=color
 	if mesh.surface_get_material(0)==null:
+		var mat := StandardMaterial3D.new()
+		mat.albedo_color=color
 		node.material_override=mat
 	node.visibility_range_end=limit
 	if limit>0 and (limit<65 or mesh==forest.meadow or mesh==forest.scrub):
@@ -499,7 +483,8 @@ func scatter(tile: Node3D,k: Vector2i,plot:=Rect2()):
 		obstacles[key].append(Vector3(p.x,p.y,r))
 	batch(tile,forest.bush,Color.WHITE,understory,580.)
 	batch(tile,forest.pine,Color.WHITE,pines,980.)
-	batch(tile,forest.tree,Color.WHITE,crowns,650.)
+	var canopy:float=[290.,440.,570.,650.][Pref.values[0]]
+	batch(tile,forest.tree,Color.WHITE,crowns,canopy)
 	batch(tile,forest.branches,Color.WHITE,crowns,235.)
 	batch(tile,forest.bush,Color.WHITE,scrub,330.)
 	if not crowns.is_empty():
@@ -507,7 +492,8 @@ func scatter(tile: Node3D,k: Vector2i,plot:=Rect2()):
 		for t in crowns:
 			far.append(Transform3D(t.basis.scaled_local(Vector3(2.5,2.8,2.5)),t.origin+t.basis.y*6.))
 		batch(tile,forest.bush,Color.WHITE,far,1350.)
-		tile.get_child(-1).visibility_range_begin=650.
+		tile.get_child(-1).visibility_range_begin=canopy
+		tile.get_child(-1).cast_shadow=GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
 	batch(tile,forest.palm,Color.WHITE,palms,870.)
 	var trunk_mesh := cone(.53)
 	trunk_mesh.material=forest.bark
@@ -554,6 +540,7 @@ func plant_plot(k: Vector2i):
 	var middle := (Vector2(k)+Vector2.ONE*.5)*PLOT
 	var near_water := absf(middle.y-channel(middle.x))<310
 	var count := 240 if middle.x>2650 and not near_water else (980 if near_water else 1180)
+	count=int(count*[.36,.62,.85,1.][Pref.values[0]])
 	for i in count:
 		var p := (Vector2(k)+Vector2(rng.randf(),rng.randf()))*PLOT
 		if clear_zone(p):

@@ -122,7 +122,7 @@ func place(game,weight:float,horizontal:int,rear:bool,forward:bool):
 	var view:=mode
 	if glance:view=CLOSE if mode==CLOSE else FAR
 	elif forward:view=BONNET
-	elif Input.is_key_pressed(KEY_B):view=REAR
+	elif preload("res://preferences.gd").held(KEY_B):view=REAR
 	if car.basis.y.y<.55 and view>=COCKPIT:view=FAR
 	var cut:=active!=view or snap
 	active=view
@@ -159,6 +159,7 @@ func place(game,weight:float,horizontal:int,rear:bool,forward:bool):
 				pitch=-.082
 				yaw=PI
 				movement=.09
+		pos.y+=game.truck.eye_offset if view!=BUMPER else 0.
 		pos+=kick*movement
 		cam.position=car.to_global(pos)
 		cam.basis=car.basis*Basis(Vector3.UP,yaw)*Basis(Vector3.RIGHT,pitch-lean.x*.43)*Basis(Vector3.BACK,-lean.z*.55)
@@ -174,7 +175,10 @@ func place(game,weight:float,horizontal:int,rear:bool,forward:bool):
 		var desired:=back*distance+Vector3.UP*height
 		boom=desired if cut else boom.lerp(desired,weight)
 		var blend:=smoothstep(0.,1.25,absf(orbit))
-		var radial:=back.rotated(Vector3.UP,orbit)
+		var stable:=back
+		if not glance and not cut:
+			stable.y=lerpf(back.y,(boom.y-height)/distance,.82*rush)
+		var radial:=stable.normalized().rotated(Vector3.UP,orbit)
 		var arm:=radial*(5.55+.5*absf(sin(orbit)))+Vector3.UP*1.57
 		var anchor:=car.position+Vector3.UP*clampf(1.1-game.drive.air*.12,.68,1.1)
 		if car.basis.y.y<0.:anchor=car.position
@@ -186,7 +190,7 @@ func place(game,weight:float,horizontal:int,rear:bool,forward:bool):
 		cam.position=clear_arm(game,anchor,eye,dt)
 		if cam.position.distance_squared_to(aim)>.001:
 			cam.look_at(aim,Vector3.UP)
-			cam.rotate_object_local(Vector3.BACK,lean.z*.16+kick.x*.08)
+			cam.rotate_object_local(Vector3.BACK,lean.z*(.16-.1*rush)+kick.x*.08)
 		fov=lerpf(fov,48.+rush*4.,blend)
 	cam.fov=fov if cut else lerpf(cam.fov,fov,1.-exp(-dt*6.))
 	if cut:cam.reset_physics_interpolation()

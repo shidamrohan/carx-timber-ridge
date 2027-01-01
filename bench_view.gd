@@ -17,6 +17,6 @@ func run():
 		var now := Time.get_ticks_msec()
 		await RenderingServer.frame_post_draw
 		worst=maxi(worst,Time.get_ticks_msec()-now)
-		if game.land.tiles.size()>=69 and game.land.pending.is_empty(): break
+		if game.land.tiles.size()>=69 and game.land.pending.is_empty() and game.land.streaming.queue.is_empty(): break
 	print("Loaded ms ",Time.get_ticks_msec()-start," tiles ",game.land.tiles.size()," longest frame ms ",worst)
 	quit()

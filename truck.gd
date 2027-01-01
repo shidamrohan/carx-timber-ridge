@@ -19,15 +19,38 @@ var brakes:StandardMaterial3D
 var reverse:StandardMaterial3D
 var beams:StandardMaterial3D
 
+var collection
+var eye_offset:=0.
 var series_ii := false
 
 func _ready():
 	body_paint.shader=preload("res://evo_paint.gdshader")
-	series_ii = preload("res://evo_v/series_ii.gd").mount(self)
+	if collection==null:collection=preload("res://collection.gd").new()
+	if "drive" in get_parent():collection.setup(get_parent().drive)
+	var spec:Array=collection.builds[collection.active]
+	eye_offset=collection.EYE[collection.active]
+	if spec[0]!=0:
+		var color:=Color(collection.PAINT[spec[0]])
+		body_paint.set_shader_parameter("paint",Vector3(color.r,color.g,color.b))
+	series_ii = collection.active==0 and preload("res://evo_v/series_ii.gd").mount(self)
 	if series_ii:
 		exhaust_effects(Vector3(.544,.201,2.18))
+		preload("res://collection_body.gd").new().kit(self)
+		if spec[1]!=0:
+			for key in ["trim","steel","rubber","tire","rotor","silver","rim"]:
+				model.material(key,"17191e" if key in ["trim","rubber","tire"] else "9ba2ae",.38,.62 if key in ["rim","steel","silver"] else 0.)
+			for hub in wheels:
+				hub.mesh=ArrayMesh.new()
+				build_wheel(signf(hub.position.x))
+				model.finish(hub)
+			model.geometry.clear()
+		elif spec[2]!=0:
+			for hub in wheels:
+				for i in hub.mesh.get_surface_count():
+					if hub.mesh.surface_get_material(i).resource_name.begins_with("Enamel white"):
+						hub.get_surface_override_material(i).albedo_color=Color(collection.RIMS[spec[2]])
 	else:
-		push_warning("Series II missing, using procedural vehicle")
+		if collection.active==0:push_warning("Series II missing, using procedural vehicle")
 		procedural_vehicle()
 	setup_reflections()
 
@@ -52,10 +75,10 @@ func procedural_vehicle():
 	glass.shader=preload("res://automotive_glass.gdshader")
 	if "daylight" in get_parent():
 		glass.set_shader_parameter("cloud_field",get_parent().daylight.sky.get_shader_parameter("cloud_field"))
-	glass.set_shader_parameter("tint",.61)
+	glass.set_shader_parameter("tint",.75)
 	model.paints["glass"]=glass
 	model.paints["windscreen"]=glass.duplicate()
-	model.paints["windscreen"].set_shader_parameter("tint",.43)
+	model.paints["windscreen"].set_shader_parameter("tint",.54)
 	model.paints["lens"]=glass.duplicate()
 	model.paints["lens"].set_shader_parameter("tint",.115)
 	model.material("graphite","343841",.31,.54)
@@ -63,15 +86,33 @@ func procedural_vehicle():
 	model.material("steel","788799",.19,.84)
 	model.material("reflector","bdccdc",.13,.54)
 	model.material("bulb","ffc076",.2,.19,.22)
-	body()
-	body_details()
-	cabin()
-	nose()
-	tail()
-	interior()
-	model.finish(self)
-	running_gear()
-	exhaust()
+	if collection.active==0:
+		body()
+		body_details()
+		cabin()
+		nose()
+		tail()
+		interior()
+		model.finish(self)
+		running_gear()
+		exhaust()
+	else:
+		var builder:=preload("res://collection_body.gd").new()
+		builder.shape(self)
+		model.finish(self)
+		interior()
+		var inside:=model.finish(self)
+		inside.position.y=eye_offset
+		steering.position.y+=eye_offset
+		for pointer in needles:pointer.position.y+=eye_offset
+		builder.kit(self)
+		running_gear()
+		var outlet:=Vector3(-.555,.373 if builder.tall else .248,builder.end+.103)
+		if collection.active==5:
+			model.rod("steel",outlet-Z*.46,outlet,.067,26)
+			model.rod("rubber",outlet,outlet+Z*.003,.056,26)
+			model.finish(self)
+		exhaust_effects(outlet)
 	model.geometry.clear()
 
 func setup_reflections():
@@ -94,7 +135,8 @@ func setup_reflections():
 func _process(_dt):
 	# Refresh the static capture by distance, never six extra views per frame.
 	var center:=global_position+Y*1.25
-	if center.distance_squared_to(reflections.global_position)>14.*14. or absf(center.y-reflections.global_position.y)>5.:
+	var distance:float=[45.,32.,23.,14.][preload("res://preferences.gd").values[0]]
+	if reflections.visible and (center.distance_squared_to(reflections.global_position)>distance*distance or absf(center.y-reflections.global_position.y)>5.):
 		reflections.global_position=center
 
 # Shape the existing sections in the same coordinate space as the axles.
@@ -419,8 +461,8 @@ func tail():
 func interior():
 	model.box("inside",Vector3(0,.787,-.77),Vector3(1.565,.365,.591),.074)
 	model.box("trim",Vector3(0,.827,-.516),Vector3(1.49,.143,.153),.035)
-	model.box("inside",Vector3(0,.786,.951),Vector3(1.44,.49,.25),.084)
-	model.box("inside",Vector3(0,.881,1.352),Vector3(1.57,.149,.561),.046)
+	if collection.active not in [4,5]:model.box("inside",Vector3(0,.786,.951),Vector3(1.44,.49,.25),.084)
+	if collection.active not in [4,5]:model.box("inside",Vector3(0,.881,1.352),Vector3(1.57,.149,.561),.046)
 	model.box("trim",Vector3(0,.679,.22),Vector3(.203,.16,1.27),.047)
 	model.rod("silver",Vector3(0,.738,-.155),Vector3(0,.871,-.12),.014)
 	model.box("trim",Vector3(0,.89,-.12),Vector3(.061,.067,.064),.03)
@@ -433,7 +475,7 @@ func interior():
 		for j:float in [-1.,1.]:
 			model.box("trim",Vector3(x+j*.192,.914,.11),Vector3(.093,.422,.172),.044,Basis(X,.215))
 		model.box("trim",Vector3(x,1.167,.236),Vector3(.273,.201,.145),.06)
-		model.box("inside",Vector3(x,1.083,.982),Vector3(.256,.153,.15),.05)
+		if collection.active not in [4,5]:model.box("inside",Vector3(x,1.083,.982),Vector3(.256,.153,.15),.05)
 		var center:=Vector3(.364+.086*s,1.018,-.466)
 		model.rod("trim",center-Z*.065,center,.082,32)
 		for i in 13:
@@ -465,13 +507,13 @@ func running_gear():
 	model.append("trim",ring,Transform3D(Basis(X,PI/2),Vector3.ZERO))
 	for i in 3: model.rod("silver",Vector3.ZERO,-Y.rotated(Z,i*TAU/3.)*.16,.018)
 	model.rod("trim",-Z*.025,Z*.026,.059,24)
-	emblem(Z*.029,Z)
+	if collection.active==0:emblem(Z*.029,Z)
 	model.finish(steering)
 	for side:float in [-1.,1.]:
 		var wheel_mesh:MeshInstance3D
 		for axle:float in [-AXLE,AXLE]:
 			var hub:=Node3D.new()
-			hub.position=Vector3(side*.777,RADIUS,axle)
+			hub.position=Vector3(side*.777,collection.RADIUS[collection.active],axle)
 			add_child(hub)
 			wheels.append(hub)
 			var caliper:=Node3D.new()
@@ -483,8 +525,11 @@ func running_gear():
 				build_wheel(side)
 				wheel_mesh=model.finish(hub)
 			else: hub.add_child(wheel_mesh.duplicate())
+			hub.get_child(0).scale=Vector3.ONE*collection.RADIUS[collection.active]/.321
 
 func build_wheel(s:float):
+	var spec:Array=collection.builds[collection.active]
+	model.paints["rim"].albedo_color=Color(collection.RIMS[spec[2]])
 	var axis:=X*s
 	var rot:=Basis(Z,PI/2)
 	model.rod("tire",-axis*.095,axis*.095,.312,52)
@@ -521,11 +566,13 @@ func build_wheel(s:float):
 	lip.rings=48
 	lip.ring_segments=8
 	model.append("rim",lip,Transform3D(rot,axis*.113))
-	for i in 10:
-		var turn:=Basis(X,i*TAU/10.)
-		model.box("rim",axis*.119+turn*Y*.136,Vector3(.021,.169,.029),.009,turn)
+	var spokes:int=[10,5,15][spec[1]]
+	for i in spokes:
+		var turn:=Basis(X,i*TAU/spokes)
+		var width:float=[.029,.056,.019][spec[1]]
+		model.box("rim",axis*.119+turn*Y*.136,Vector3(.021,.169,width),.008,turn*Basis(X,.22 if spokes==15 else 0.))
 		model.box("silver",axis*.129+turn*Y*.145,Vector3(.003,.118,.005),0.,turn)
-		if i%2==0:
+		if i%2==0 and spokes==10:
 			model.rod("trim",axis*.127+turn*Y*.038,axis*.138+turn*Y*.038,.011,10)
 			model.rod("silver",axis*.138+turn*Y*.038,axis*.14+turn*Y*.038,.007,6)
 	model.rod("rim",axis*.097,axis*.129,.066,24)
@@ -600,7 +647,7 @@ func animate(speed:float,steer:float,braking:bool,lights:bool,rpm:=900.):
 	steering.rotation.z=-steer*2.37
 	needles[0].rotation.z=(0. if series_ii else 2.3)-clampf(absf(speed)*.036,0.,4.6)
 	needles[1].rotation.z=(.47 if series_ii else 2.3)-clampf(rpm/8000.,0.,1.)*4.6
-	brakes.emission_energy_multiplier=3.6 if braking else (.42 if lights else .12)
+	brakes.emission_energy_multiplier=2.25 if braking else (.26 if lights else .025)
 	reverse.emission_energy_multiplier=2. if speed<-.2 else .01
 	beams.emission_energy_multiplier=2.4 if lights else .015
 	spill.visible=braking or speed<-.2

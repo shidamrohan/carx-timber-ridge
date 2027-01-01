@@ -125,7 +125,7 @@ func update(game,canopy:Vector4):
 	for i in emitters.size():
 		var jet:=emitters[i]
 		var wheel:Node3D=game.truck.wheels[i%4]
-		jet.global_position=wheel.global_position-car.basis.y*(game.truck.RADIUS-.045)
+		jet.global_position=wheel.global_position-car.basis.y*(game.drive.radius-.045)
 		if level!=speed_level:
 			jet.visible=level>0
 			jet.emitting=level>0

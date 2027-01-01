@@ -1,5 +1,6 @@
 shader_type spatial;
 render_mode cull_disabled, diffuse_burley, specular_schlick_ggx;
+uniform vec3 paint = vec3(.52,.009,.017);
 uniform float wetness=0.;
 varying vec3 panel;
 uniform vec4 canopy_origin = vec4(0.);
@@ -20,14 +21,14 @@ void fragment(){
 	vec3 cell=panel*620.;
 	float footprint=length(fwidth(cell));
 	float flake=(grain(floor(cell))-.5)*(1.-smoothstep(.65,4.,footprint));
-	vec3 red=mix(vec3(.48,.006,.012),vec3(.69,.018,.023),pow(1.-facing,3.));
+	vec3 red=mix(paint,paint*.94+vec3(.065),pow(1.-facing,3.));
 	ALBEDO=red*(1.+.18*flake);
-	METALLIC=.52+.15*flake;
-	ROUGHNESS=mix(.34,.18,wetness)-.09*flake;
+	METALLIC=.42+.15*flake;
+	ROUGHNESS=mix(.30,.19,wetness)-.09*flake;
 	SPECULAR=.5;
 	// Godot samples the sky radiance and the vehicle's environment probe.
 	CLEARCOAT=1.0;
-	CLEARCOAT_ROUGHNESS=.05;
+	CLEARCOAT_ROUGHNESS=.11;
 	// Small luminous strips disappear at probe resolution. Intersect the
 	// clearcoat reflection ray with the APEX canopy's two 25.35 m strips.
 	if (canopy_origin.w > 0.) {

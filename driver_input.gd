@@ -1,4 +1,5 @@
 extends RefCounted
+const Pref=preload('res://preferences.gd')
 
 # Sample only while driving. Discrete buttons latch until released.
 const BUTTONS:=[JOY_BUTTON_LEFT_SHOULDER,JOY_BUTTON_RIGHT_SHOULDER,JOY_BUTTON_Y,
@@ -25,7 +26,9 @@ func buttons(game,mask:int):
 			game._unhandled_key_input(event)
 
 func sample(game):
-	pedal=game.held(KEY_W)*(1.-.65*game.held(KEY_SHIFT))-game.held(KEY_S)
+	var gas:float=game.held(KEY_W)*(1.-.65*game.held(KEY_SHIFT))
+	var brake:float=game.held(KEY_S)
+	pedal=resolve_pedals(game.drive,gas,brake)
 	steer=game.held(KEY_D)-game.held(KEY_A)
 	hand=game.held(KEY_SPACE)>0.
 	refuel=game.held(KEY_F)>0.
@@ -34,7 +37,17 @@ func sample(game):
 	if pads.is_empty():
 		previous=0
 		return
-	var pad:=pads[0]
+	var pad:=Pref.device()
+	var prefs:=Pref.values
+	if prefs[5]==1:
+		var wheel:=Input.get_joy_axis(pad,prefs[7])
+		if steer==0.:steer=axis(wheel,prefs[12]*.025)*(-1. if prefs[13] else 1.)
+		gas=maxf(gas,Pref.pedal(Input.get_joy_axis(pad,prefs[8]),prefs[10]))
+		brake=maxf(brake,Pref.pedal(Input.get_joy_axis(pad,prefs[9]),prefs[11]))
+		pedal=resolve_pedals(game.drive,gas,brake)
+		hand=hand or Input.is_joy_button_pressed(pad,JOY_BUTTON_A)
+		buttons(game,int(Input.is_joy_button_pressed(pad,JOY_BUTTON_LEFT_SHOULDER))+2*int(Input.is_joy_button_pressed(pad,JOY_BUTTON_RIGHT_SHOULDER)))
+		return
 	var mask:=0
 	for i in BUTTONS.size():
 		if Input.is_joy_button_pressed(pad,BUTTONS[i]):mask|=1<<i
@@ -42,8 +55,14 @@ func sample(game):
 	if steer==0.:
 		steer=axis(Input.get_joy_axis(pad,JOY_AXIS_LEFT_X),.13)
 		steer=lerpf(steer,steer*steer*steer,.38)
-	if pedal==0.:
-		pedal=axis(Input.get_joy_axis(pad,JOY_AXIS_TRIGGER_RIGHT),.04)-axis(Input.get_joy_axis(pad,JOY_AXIS_TRIGGER_LEFT),.04)
+	gas=maxf(gas,axis(Input.get_joy_axis(pad,JOY_AXIS_TRIGGER_RIGHT),.04))
+	brake=maxf(brake,axis(Input.get_joy_axis(pad,JOY_AXIS_TRIGGER_LEFT),.04))
+	pedal=resolve_pedals(game.drive,gas,brake)
 	hand=hand or Input.is_joy_button_pressed(pad,JOY_BUTTON_A)
 	refuel=refuel or Input.is_joy_button_pressed(pad,JOY_BUTTON_B)
 	if Input.is_joy_button_pressed(pad,JOY_BUTTON_X):game.drive.clutch_pedal=1.
+
+func resolve_pedals(d,gas:float,brake:float)->float:
+	d.stop_only=gas>0. and brake>0.
+	if d.stop_only:return gas if d.gear==0 else -brake
+	return gas-brake

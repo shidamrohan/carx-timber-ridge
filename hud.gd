@@ -124,8 +124,15 @@ func minimap(game,c: Vector2,speed: float):
 	draw_colored_polygon([pos+Vector2(0,-13),pos+Vector2(10,9),pos+Vector2(0,5),pos+Vector2(-10,9)],Color.WHITE)
 	label(c+Vector2(0,126),"M   /   WORLD MAP",13,WHITE,true)
 	if gps.target.is_finite():
-		label(c-Vector2(0,135),gps.title,18,CYAN,true)
-		label(c-Vector2(0,113),gps.distance_text(),16)
+		var cue:Array=gps.guidance(game.heading)
+		if cue[0]!="":
+			var base:=Vector2(26,c.y-215)
+			draw_rect(Rect2(base,Vector2(287,86)),INK)
+			draw_rect(Rect2(base,Vector2(5,86)),CYAN)
+			label(base+Vector2(41,53),cue[0],36,CYAN,true)
+			var dist:String="%.1f km"%(cue[2]/1000.) if cue[2]>=1000. else "%d m"%roundi(cue[2])
+			label(base+Vector2(175,34),cue[1]+("  "+dist if cue[2]>0 else ""),17,Color.WHITE,true)
+			label(base+Vector2(175,61),gps.title.left(17)+"  ·  "+gps.distance_text(),14,CYAN)
 
 func driving_status(game,c:Vector2):
 	var d=game.drive
@@ -206,6 +213,18 @@ func speedometer(game,c:Vector2,speed:float):
 		var radius:=82. if major else (87. if i%2==0 else 92.)
 		draw_line(c+axis*radius,c+axis*97.,Color.WHITE if major else WHITE,2.6 if major else 1.2,true)
 		if major:label(c+axis*70.+Vector2(0,4),str(i*5),13,Color.WHITE,true)
+	if not help and not d.tuning and d.notice<=0. and d.ignition and not d.overturned:
+		for i in 2:
+			var on:bool=d.abs_enabled if i==0 else d.tc_enabled
+			var engaged:bool=d.abs_active if i==0 else d.tc_active
+			var p:=c+Vector2(-83 if i==0 else 83,-100)
+			var tint:=LIME if engaged else (Color("ced9df") if on else Color("ffaf52"))
+			draw_rect(Rect2(p-Vector2(24,11),Vector2(48,22)),INK)
+			label(p+Vector2(0,5),("ABS" if i==0 else "TC")+("" if on else " ×"),13,tint,true)
+	for i in 5:
+		var rpm:float=game.drive.rpm
+		var lit:bool=rpm>=5500.+i*375. and d.ignition
+		draw_circle(c+Vector2((i-2)*10,-22),3.,(hot if i>=3 else LIME) if lit else Color("52606a"))
 	var angle:=start+sweep*gauges.needle/gauges.FULL_SCALE
 	var tip:=Vector2.from_angle(angle)
 	var width:=tip.orthogonal()*3.5
@@ -213,7 +232,7 @@ func speedometer(game,c:Vector2,speed:float):
 	draw_colored_polygon([c+tip*76.-width,c+tip*76.+width,c+tip*102.],LIME)
 	draw_line(c+tip*77.,c+tip*98.,Color.WHITE,1.3,true)
 	label(c-Vector2(0,35),"%d RPM"%(roundi(d.rpm/10.)*10 if d.ignition else 0),13,CYAN,true)
-	label(c+Vector2(0,18),str(roundi(speed)),52,Color.WHITE,true)
+	label(c+Vector2(0,18),str(roundi(speed)),48,Color.WHITE,true)
 	label(c+Vector2(0,39),"KM/H",13,WHITE,true)
 	draw_rect(Rect2(c+Vector2(-25,48),Vector2(50,27)),accent)
 	label(c+Vector2(0,69),gauges.gear_text(d),21,Color("07111c"),true)

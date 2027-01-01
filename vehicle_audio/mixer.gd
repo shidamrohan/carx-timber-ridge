@@ -126,7 +126,7 @@ func in_tunnel()->bool:
 func _physics_process(dt:float):
 	var game=car_game
 	var parked:bool=highway and (game.visiting!=null or game.result!="")
-	var horn:bool=not parked and not game.map_open and Input.is_physical_key_pressed(KEY_N)
+	var horn:bool=not parked and not game.map_open and preload("res://preferences.gd").held(KEY_N)
 	var rain:float=game.land.rain if highway else game.climate.intensity
 	var speed:float=game.velocity.length()
 	var contact:bool=game.drive.air<.05 and not game.drive.overturned
@@ -145,7 +145,7 @@ func mix_frame(dt:float,d,speed:float,horn:bool,water:bool,rain:float,contact:bo
 	inside=lerpf(inside,float(game.views.active==game.views.COCKPIT),1.-exp(-dt*9.))
 	cabin.cutoff_hz=lerpf(19000.,3100.,inside)
 	var index:=AudioServer.get_bus_index(bus)
-	if index>0:AudioServer.set_bus_volume_db(index,-15. if game.map_open else -2.-inside*2.5)
+	if index>0:AudioServer.set_bus_volume_db(index,-15. if game.map_open else -2.-inside*2.5+linear_to_db(maxf(.001,preload("res://preferences.gd").values[4]*.1)))
 	startup=maxf(0.,startup-dt)
 	last_vent=maxf(0.,last_vent-dt)
 	var power:=float(running)*smoothstep(0.,.41,.53-startup)

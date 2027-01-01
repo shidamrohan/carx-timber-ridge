@@ -9,6 +9,7 @@ var truck:=preload("res://truck.gd").new()
 var daylight:=preload("res://daylight.gd").new()
 var climate:=preload('res://climate.gd').new()
 var motor_audio:=preload("res://vehicle_audio/mixer.gd").new()
+var traffic:=preload('res://traffic.gd').new()
 var controls:=preload("res://driver_input.gd").new()
 var drive:=preload("res://evo_drive.gd").new()
 var views:=preload("res://drive_camera.gd").new()
@@ -72,11 +73,13 @@ func _ready():
 	material.transparency=BaseMaterial3D.TRANSPARENCY_ALPHA
 	drop.material=material
 	flakes.mesh=drop
-	land.stream(0,true)
+	land.stream(0,true,true)
 	update_weather(0.)
 	recover()
 	add_child(motor_audio)
 	climate.install(self)
+	add_child(traffic)
+	add_child(preload("res://drive_ui.gd").new())
 
 
 func station_ahead()->float:
@@ -122,7 +125,7 @@ func _unhandled_key_input(event:InputEvent):
 			if not drive.automatic:drive.change(1 if event.keycode==KEY_E else -1,velocity.length())
 
 func held(key:Key)->float:
-	return float(Input.is_physical_key_pressed(key))
+	return float(preload("res://preferences.gd").held(key))
 
 func update_weather(s:float):
 	season=land.climate(s)
@@ -291,9 +294,13 @@ func step(dt:float,pedal:float,turn:float,brake:bool,refuel:bool):
 		p+=velocity*(dt/steps)
 		for offset in [-1.15,0.,1.15]:
 			var push:=land.contact(p+f*offset)
+			var relative:=Vector2.ZERO
+			if push.is_zero_approx():
+				push=traffic.contact(p+f*offset)
+				relative=traffic.obstacle_velocity
 			if push!=Vector2.ZERO:
 				p+=push
-				velocity=drive.impact(velocity,push,heading,offset)
+				velocity=relative+drive.impact(velocity-relative,push,heading,offset)
 			if stop:
 				push=stop.contact(land.point(p+f*offset))
 				if push!=Vector2.ZERO:
@@ -320,7 +327,7 @@ func step(dt:float,pedal:float,turn:float,brake:bool,refuel:bool):
 			if absf(loc.x)<13. and absf(loc.z)<6.5 and not drive.overturned and drive.air<.3:
 				finish("PUMP REACHED")
 				return
-	land.stream(s)
+	land.stream(s,false,false,-velocity.y)
 	if absf(p.x-land.axis(s).x)>58.:recover()
 	drive.elevation(dt,land.ground(p))
 	align_vehicle()

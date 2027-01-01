@@ -12,6 +12,7 @@ var views := preload("res://drive_camera.gd").new()
 var spray := CPUParticles3D.new()
 var climate:=preload('res://climate.gd').new()
 var motor_audio:=preload("res://vehicle_audio/mixer.gd").new()
+var traffic:=preload('res://traffic.gd').new()
 var controls:=preload("res://driver_input.gd").new()
 var drive := preload("res://evo_drive.gd").new()
 var map_open := false
@@ -103,6 +104,8 @@ func _ready():
 	select_route(0)
 	add_child(motor_audio)
 	climate.install(self)
+	add_child(traffic)
+	add_child(preload("res://drive_ui.gd").new())
 	add_child(preload("res://dry_weather.gd").new())
 
 
@@ -255,12 +258,12 @@ func atmosphere():
 		lamps[i].visible=false
 
 func held(a: Key):
-	return float(Input.is_physical_key_pressed(a))
+	return float(preload("res://preferences.gd").held(a))
 
 # Keep generation to one tile per rendered frame even during physics catch-up.
 func _process(_dt):
 	if map_open: return
-	land.stream(p)
+	land.stream(p,false,velocity)
 	roadside.update(p,climate.darkness,climate.intensity)
 	relief.stream(p)
 	if land.tiles.size()<49:
@@ -300,9 +303,13 @@ func _physics_process(dt):
 		Flyover.update(self,false)
 		for offset in [-1.13,0.,1.13]:
 			var push:=land.collision(p+f*offset)
+			var relative:=Vector2.ZERO
+			if push.is_zero_approx():
+				push=traffic.contact(p+f*offset)
+				relative=traffic.obstacle_velocity
 			if push!=Vector2.ZERO:
 				p+=push
-				velocity=drive.impact(velocity,push,heading,offset)
+				velocity=relative+drive.impact(velocity-relative,push,heading,offset)
 	if velocity.length_squared()>1.:hud.discovery.visit(self,hud.sectors,hud.CELL)
 	if p.abs().x>land.LIMIT.x or p.abs().y>land.LIMIT.y:
 		p=p.clamp(-land.LIMIT,land.LIMIT)

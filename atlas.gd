@@ -116,6 +116,7 @@ func _ready():
 	places["Orchard Interchange"]=Vector2(-1575,50)
 
 func open_map():
+	searching=false
 	focus=game.p
 	zoom=maxf(1.52,zoom)
 	cursor=Vector2.INF
@@ -143,6 +144,12 @@ func cancel_drag():
 
 func key(code: int):
 	match code:
+		KEY_TAB:category=(category+1)%FILTERS.size()
+		KEY_SLASH:
+			searching=true
+			query=""
+			cancel_drag()
+			find_places()
 		KEY_ENTER,KEY_KP_ENTER:
 			if game.gps.target.is_finite():
 				game.travel(game.gps.target)
@@ -171,6 +178,9 @@ func click(pos: Vector2):
 
 func _input(event):
 	if not visible or not game.map_open: return
+	if search_input(event):
+		get_viewport().set_input_as_handled()
+		return
 	if event is InputEventMouseMotion:
 		cursor=event.position
 		if press.is_finite():
@@ -222,6 +232,7 @@ func draw_places():
 		if Rect2(35,60,1170,572).has_point(pin) and pin.distance_to(car)>14.:
 			tags[site]=Rect2(pin-Vector2.ONE*11,Vector2.ONE*22)
 			game.land.stations.draw_pin(self,pin)
+	if category==4:return
 	for place in places:
 		if game.land.stations.sites.has(place): continue
 		var major: bool = place in ["Cedar Hollow","Frostcap Pass","Amber Basin","Sunfire Dunes","Juniper Vale","Pine Bend","Ridge Junction","Jade River","Red Ridge","Juniper Lake"]
@@ -298,6 +309,7 @@ func draw_land():
 	prepare_lines(roads,discovery)
 	for run in runs:
 		var tier: int=run[0]
+		if (category==1 and tier!=1) or (category==2 and tier not in [2,3]) or (category==3 and tier!=4):continue
 		var known: bool=run[1]
 		var tint: Color=discovery.KNOWN[tier] if known else discovery.UNKNOWN[tier]
 		var width: float=[0.,3.45,1.6,.9,1.1][tier]+zoom*.19
@@ -318,7 +330,7 @@ func _draw():
 	buttons.clear()
 	draw_land()
 	draw_places()
-	if labels: highway_signs()
+	if labels and category in [0,1]:highway_signs()
 	var gps=game.gps
 	if gps.target.is_finite():
 		var pin := screen(gps.target)
@@ -332,7 +344,7 @@ func _draw():
 	draw_arc(car,12,0,TAU,40,LIME,2.3,true)
 	draw_colored_polygon([car+f*9,car-f*6+f.orthogonal()*6,car-f*3,car-f*6-f.orthogonal()*6],Color.WHITE)
 	text_at(Vector2(29,38),"TIMBER RIDGE",23,Color.WHITE,true)
-	text_at(Vector2(30,58),"129.6 km²    /    "+("%.1f×"%zoom),13,Color("ede9db"))
+	text_at(Vector2(30,58),"128.4 km²    /    "+("%.1f×"%zoom),13,Color("ede9db"))
 	var compass := Vector2(1240,44)
 	draw_circle(compass,19,Color("11242e87"))
 	draw_colored_polygon([compass+Vector2(0,-15),compass+Vector2(-5,-2),compass+Vector2(5,-2)],Color.WHITE)
@@ -353,3 +365,74 @@ func _draw():
 	draw_rect(Rect2(0,676,1280,44),Color("0c1215b0"))
 	text_at(Vector2(27,703),"M   Back       Click   Set GPS       Right click   Clear       Wheel   Zoom       Drag   Pan",14)
 	text_at(Vector2(812,703),"L   Labels         F   Center car         Home   Full map",14)
+	draw_search()
+
+const FILTERS:=["All roads","Highways","Backroads","Dirt trails","Fuel stops"]
+var category:=0
+var searching:=false
+var query:=""
+var match_index:=0
+var matches:=[]
+var search_index:={}
+
+func find_places():
+	if search_index.is_empty():
+		search_index=places.duplicate()
+		for id in game.land.roads.NAMES.size():
+			search_index[game.land.roads.NAMES[id]]=game.land.roads.sample(id,.5)
+	matches.clear()
+	for place in search_index:
+		if query.to_lower() in place.to_lower():matches.append(place)
+	matches.sort()
+	match_index=0
+
+func route_to(index:int):
+	if index<0 or index>=matches.size():return
+	var place:String=matches[index]
+	focus=search_index[place]
+	zoom=maxf(2.8,zoom)
+	clamp_view()
+	game.gps.set_destination(game.p,search_index[place],place)
+	searching=false
+	queue_redraw()
+
+func search_input(event)->bool:
+	if searching and event is InputEventKey and event.pressed:
+		match event.keycode:
+			KEY_ESCAPE:searching=false
+			KEY_BACKSPACE:query=query.left(-1);find_places()
+			KEY_ENTER,KEY_KP_ENTER:route_to(match_index)
+			KEY_DOWN,KEY_UP:match_index=posmod(match_index+(1 if event.keycode==KEY_DOWN else -1),maxi(1,matches.size()))
+			_:
+				if event.unicode>=32 and query.length()<28:
+					query+=String.chr(event.unicode)
+					find_places()
+		queue_redraw()
+		return true
+	if searching and event is InputEventMouseButton and event.pressed:
+		var pos:Vector2=event.position
+		var begin:=floori(match_index/6.)*6
+		if Rect2(347,67,392,216).has_point(pos):
+			route_to(begin+floori((pos.y-67.)/36.))
+		else:searching=false
+		cancel_drag()
+		queue_redraw()
+		return true
+	return false
+
+func draw_search():
+	button(Rect2(754,20,183,39),"Tab    "+FILTERS[category],KEY_TAB)
+	if not searching:
+		button(Rect2(347,20,392,39),"/    Search destinations and roads",KEY_SLASH)
+		return
+	draw_rect(Rect2(347,20,392,43),INK)
+	text_at(Vector2(364,48),query+"│",18,CYAN)
+	var begin:=floori(match_index/6.)*6
+	for i in range(begin,mini(begin+6,matches.size())):
+		var y:=67+36*(i-begin)
+		draw_rect(Rect2(347,y,392,36),Color("1d5264") if i==match_index else INK)
+		text_at(Vector2(363,y+24),matches[i],16)
+		if i==match_index:text_at(Vector2(638,y+24),"Route   ↵",15,CYAN)
+	if matches.is_empty():
+		draw_rect(Rect2(347,67,392,36),INK)
+		text_at(Vector2(365,91),"No matching places",15)

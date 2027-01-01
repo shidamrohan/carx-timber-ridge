@@ -7,7 +7,21 @@ static func signature(prefix: String) -> String:
 		key+=FileAccess.get_md5("res://"+script+".gd")
 	return key
 
-static func read(prefix: String,part: String) -> PackedByteArray:
+# Decompress the large road mask while the loading screen is rendering.
+static var worker:=Thread.new()
+static var source:=""
+static func stage(prefix:String):
+	if worker.is_started():worker.wait_to_finish()
+	source=prefix
+	if FileAccess.file_exists("res://"+prefix+"surface.bake"):
+		worker.start(read_file.bind(prefix,"surface"))
+
+static func read(prefix:String,part:String)->PackedByteArray:
+	if part=="surface" and source==prefix and worker.is_started():
+		return worker.wait_to_finish()
+	return read_file(prefix,part)
+
+static func read_file(prefix: String,part: String) -> PackedByteArray:
 	var path := "res://"+prefix+part+".bake"
 	if not FileAccess.file_exists(path) or "--bake" in OS.get_cmdline_user_args(): return []
 	var f := FileAccess.open_compressed(path,FileAccess.READ,FileAccess.COMPRESSION_ZSTD)

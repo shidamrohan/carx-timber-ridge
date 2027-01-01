@@ -72,3 +72,26 @@ func update(p: Vector2,dt: float):
 
 func distance_text() -> String:
 	return "%.2f km"%(remaining/1000) if remaining>=1000 else "%d m"%roundi(remaining)
+
+# Sample both sides of a bend over metres, independent of road vertex spacing.
+func guidance(heading:float)->Array:
+	if path.size()<2:return ["","",0.]
+	var along:=0.
+	var first:=Vector2.ZERO
+	for i in range(1,path.size()):
+		along+=path[i-1].distance_to(path[i])
+		if along>950.:break
+		if along>=26. and first==Vector2.ZERO:
+			first=path[i]-path[0]
+			if absf(Vector2.from_angle(heading).angle_to(first))>2.44:return ["↶","Turn around",0.]
+		if along<14. or i==path.size()-1:continue
+		var a:=i-1
+		var b:=i+1
+		while a>0 and path[a].distance_to(path[i])<28.:a-=1
+		while b<path.size()-1 and path[b].distance_to(path[i])<28.:b+=1
+		if b==path.size()-1 and path[i].distance_to(path[b])<14.:break
+		var angle:=(path[i]-path[a]).angle_to(path[b]-path[i])
+		if absf(angle)>.61:
+			var side:="right" if angle>0 else "left"
+			return ["→" if angle>0 else "←",("Sharp " if absf(angle)>1.85 else "Turn ")+side,along]
+	return ["↑","Destination" if remaining<110. else "Continue",remaining]
